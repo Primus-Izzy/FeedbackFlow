@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FeedbackFlow - Feedback Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Google Sans', sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #202124;
+            background-color: #ffffff;
+        }
+
+        .container {
+            padding: 16px;
+            max-width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #e8eaed;
+        }
+
+        .header h1 {
+            font-size: 20px;
+            font-weight: 500;
+            color: #1a73e8;
+            margin-bottom: 4px;
+        }
+
+        .header p {
+            font-size: 12px;
+            color: #5f6368;
+        }
+
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #e8eaed;
+            margin-bottom: 20px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 12px 8px;
+            text-align: center;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+            font-weight: 500;
+            font-size: 12px;
+        }
+
+        .tab:hover {
+            background-color: #f8f9fa;
+        }
+
+        .tab.active {
+            color: #1a73e8;
+            border-bottom-color: #1a73e8;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 6px;
+            font-size: 13px;
+            color: #3c4043;
+        }
+
+        .form-input, .form-select, .form-textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #dadce0;
+            border-radius: 4px;
+            font-size: 13px;
+            transition: border-color 0.2s;
+        }
+
+        .form-input:focus, .form-select:focus, .form-textarea:focus {
+            outline: none;
+            border-color: #1a73e8;
+            box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.2);
+        }
+
+        .form-textarea {
+            min-height: 80px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-primary {
+            background-color: #1a73e8;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #1557b0;
+        }
+
+        .btn-secondary {
+            background-color: #f8f9fa;
+            color: #3c4043;
+            border: 1px solid #dadce0;
+        }
+
+        .btn-secondary:hover {
+            background-color: #e8f0fe;
+        }
+
+        .btn-success {
+            background-color: #34a853;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background-color: #2d9643;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-full {
+            width: 100%;
+            justify-content: center;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stat-card {
+            background-color: #f8f9fa;
+            border: 1px solid #e8eaed;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: #5f6368;
+            text-transform: uppercase;
+        }
+
+        .positive { color: #34a853; }
+        .negative { color: #ea4335; }
+        .neutral { color: #fbbc04; }
+
+        .feedback-item {
+            background-color: #ffffff;
+            border: 1px solid #e8eaed;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .feedback-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .customer-name {
+            font-weight: 500;
+            color: #3c4043;
+        }
+
+        .sentiment-badge {
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .sentiment-positive {
+            background-color: #e6f4ea;
+            color: #137333;
+        }
+
+        .sentiment-negative {
+            background-color: #fce8e6;
+            color: #d93025;
+        }
+
+        .sentiment-neutral {
+            background-color: #fef7e0;
+            color: #f57c00;
+        }
+
+        .feedback-text {
+            color: #5f6368;
+            font-size: 13px;
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+
+        .feedback-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            color: #9aa0a6;
+        }
+
+        .category-tag {
+            background-color: #e8f0fe;
+            color: #1a73e8;
+            padding: 2px 6px;
+            border-radius: 8px;
+            font-size: 10px;
+        }
+
+        .filter-section {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        .filter-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .quick-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .quick-action {
+            background-color: #e8f0fe;
+            border: 1px solid #dadce0;
+            border-radius: 6px;
+            padding: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 12px;
+            color: #1a73e8;
+        }
+
+        .quick-action:hover {
+            background-color: #d2e3fc;
+        }
+
+        .report-section {
+            background-color: #ffffff;
+            border: 1px solid #e8eaed;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        .report-title {
+            font-weight: 500;
+            font-size: 14px;
+            margin-bottom: 12px;
+            color: #3c4043;
+        }
+
+        .insight-item {
+            background-color: #f8f9fa;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 8px;
+        }
+
+        .insight-title {
+            font-weight: 500;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        .insight-desc {
+            font-size: 12px;
+            color: #5f6368;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #5f6368;
+        }
+
+        .error {
+            background-color: #fce8e6;
+            color: #d93025;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 12px;
+        }
+
+        .success {
+            background-color: #e6f4ea;
+            color: #137333;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 12px;
+        }
+
+        .material-icons {
+            font-size: 18px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .date-range {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="material-icons" style="vertical-align: middle; margin-right: 8px;">feedback</i>FeedbackFlow</h1>
+            <p>Customer Feedback Management</p>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('dashboard')">Dashboard</div>
+            <div class="tab" onclick="switchTab('collect')">Collect</div>
+            <div class="tab" onclick="switchTab('analyze')">Analyze</div>
+            <div class="tab" onclick="switchTab('report')">Report</div>
+        </div>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboard-tab" class="tab-content active">
+            <div id="stats-section">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="total-feedback">0</div>
+                        <div class="stat-label">Total Feedback</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value positive" id="positive-feedback">0</div>
+                        <div class="stat-label">Positive</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value negative" id="negative-feedback">0</div>
+                        <div class="stat-label">Negative</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value neutral" id="neutral-feedback">0</div>
+                        <div class="stat-label">Neutral</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <button class="btn btn-secondary btn-full" onclick="refreshDashboard()">
+                    <i class="material-icons">refresh</i>
+                    Refresh Dashboard
+                </button>
+            </div>
+
+            <div class="filter-section">
+                <h3 style="margin-bottom: 8px; font-size: 14px;">Filter Feedback</h3>
+                <div class="filter-row">
+                    <div>
+                        <select class="form-select" id="filter-category">
+                            <option value="">All Categories</option>
+                        </select>
+                    </div>
+                    <div>
+                        <select class="form-select" id="filter-sentiment">
+                            <option value="">All Sentiments</option>
+                            <option value="Positive">Positive</option>
+                            <option value="Negative">Negative</option>
+                            <option value="Neutral">Neutral</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="date-range">
+                    <input type="date" class="form-input" id="filter-start-date">
+                    <input type="date" class="form-input" id="filter-end-date">
+                </div>
+                <div style="margin-top: 8px;">
+                    <button class="btn btn-primary" onclick="applyFilters()" style="width: 100%;">
+                        Apply Filters
+                    </button>
+                </div>
+            </div>
+
+            <div id="recent-feedback">
+                <h3 style="margin-bottom: 12px; font-size: 14px;">Recent Feedback</h3>
+                <div id="feedback-list"></div>
+            </div>
+        </div>
+
+        <!-- Collect Tab -->
+        <div id="collect-tab" class="tab-content">
+            <div class="quick-actions">
+                <div class="quick-action" onclick="showManualEntry()">
+                    <i class="material-icons" style="font-size: 24px;">edit</i><br>
+                    Manual Entry
+                </div>
+                <div class="quick-action" onclick="showFormImport()">
+                    <i class="material-icons" style="font-size: 24px;">forms</i><br>
+                    Google Form
+                </div>
+            </div>
+
+            <!-- Manual Entry Form -->
+            <div id="manual-entry" class="report-section hidden">
+                <div class="report-title">Add Feedback Manually</div>
+                
+                <div class="form-group">
+                    <label class="form-label">Customer Name:</label>
+                    <input type="text" class="form-input" id="customer-name" placeholder="John Doe">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Email (Optional):</label>
+                    <input type="email" class="form-input" id="customer-email" placeholder="john@example.com">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Feedback Text:</label>
+                    <textarea class="form-textarea" id="feedback-text" placeholder="Enter the customer feedback..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <div class="filter-row">
+                        <div>
+                            <label class="form-label">Category:</label>
+                            <select class="form-select" id="feedback-category">
+                                <option value="">Select Category</option>
+                                <option value="Product">Product</option>
+                                <option value="User Experience">User Experience</option>
+                                <option value="Performance">Performance</option>
+                                <option value="Bug Report">Bug Report</option>
+                                <option value="Feature Request">Feature Request</option>
+                                <option value="Support">Support</option>
+                                <option value="Billing">Billing</option>
+                                <option value="General">General</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">Priority:</label>
+                            <select class="form-select" id="feedback-priority">
+                                <option value="Low">Low</option>
+                                <option value="Medium" selected>Medium</option>
+                                <option value="High">High</option>
+                                <option value="Critical">Critical</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Tags (comma-separated):</label>
+                    <input type="text" class="form-input" id="feedback-tags" placeholder="bug, ui, mobile">
+                </div>
+
+                <div class="form-group">
+                    <button class="btn btn-success btn-full" onclick="submitFeedback()">
+                        <i class="material-icons">send</i>
+                        Add Feedback
+                    </button>
+                </div>
+            </div>
+
+            <!-- Form Import -->
+            <div id="form-import" class="report-section hidden">
+                <div class="report-title">Import from Google Form</div>
+                
+                <div class="form-group">
+                    <label class="form-label">Google Form URL:</label>
+                    <input type="text" class="form-input" id="form-url" 
+                           placeholder="https://docs.google.com/forms/d/...">
+                </div>
+
+                <div class="form-group" style="font-size: 12px; color: #5f6368;">
+                    <p><strong>Note:</strong> Make sure the form contains fields for feedback text, customer name, and email. 
+                    The add-on will automatically map common field names.</p>
+                </div>
+
+                <div class="form-group">
+                    <button class="btn btn-primary btn-full" onclick="importFromForm()">
+                        <i class="material-icons">cloud_download</i>
+                        Import Responses
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analyze Tab -->
+        <div id="analyze-tab" class="tab-content">
+            <div class="quick-actions">
+                <div class="quick-action" onclick="analyzeSentiment()">
+                    <i class="material-icons" style="font-size: 24px;">sentiment_satisfied</i><br>
+                    Analyze Sentiment
+                </div>
+                <div class="quick-action" onclick="categorizeFeedback()">
+                    <i class="material-icons" style="font-size: 24px;">category</i><br>
+                    Auto Categorize
+                </div>
+            </div>
+
+            <div class="report-section">
+                <div class="report-title">Analysis Tools</div>
+                
+                <div class="form-group">
+                    <button class="btn btn-secondary btn-full" onclick="runFullAnalysis()">
+                        <i class="material-icons">analytics</i>
+                        Run Complete Analysis
+                    </button>
+                </div>
+
+                <div class="form-group" style="font-size: 12px; color: #5f6368;">
+                    <p>Complete analysis includes sentiment analysis, auto-categorization, and trend identification.</p>
+                </div>
+            </div>
+
+            <div id="analysis-results" class="report-section hidden">
+                <div class="report-title">Analysis Results</div>
+                <div id="analysis-content"></div>
+            </div>
+        </div>
+
+        <!-- Report Tab -->
+        <div id="report-tab" class="tab-content">
+            <div class="report-section">
+                <div class="report-title">Generate Report</div>
+                
+                <div class="form-group">
+                    <label class="form-label">Report Type:</label>
+                    <select class="form-select" id="report-type">
+                        <option value="summary">Summary Report</option>
+                        <option value="detailed">Detailed Analysis</option>
+                        <option value="sentiment">Sentiment Trends</option>
+                        <option value="categories">Category Breakdown</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Date Range:</label>
+                    <div class="date-range">
+                        <input type="date" class="form-input" id="report-start-date">
+                        <input type="date" class="form-input" id="report-end-date">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <button class="btn btn-success btn-full" onclick="generateReport()">
+                        <i class="material-icons">assessment</i>
+                        Generate Report
+                    </button>
+                </div>
+            </div>
+
+            <div id="report-preview" class="report-section hidden">
+                <div class="report-title">Report Preview</div>
+                <div id="report-content"></div>
+            </div>
+        </div>
+
+        <div id="status-message"></div>
+    </div>
+
+    <script>
+        let feedbackData = [];
+        let feedbackMetadata = { categories: [], tags: [], sources: [] };
+
+        // Tab Management
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tabName + '-tab').classList.add('active');
+            
+            if (tabName === 'dashboard') {
+                refreshDashboard();
+            } else if (tabName === 'collect') {
+                loadMetadata();
+            }
+        }
+
+        // Dashboard Functions
+        function refreshDashboard() {
+            loadFeedbackData();
+            loadMetadata();
+        }
+
+        function loadFeedbackData(filters = {}) {
+            google.script.run
+                .withSuccessHandler(onFeedbackLoaded)
+                .withFailureHandler(onError)
+                .getFeedbackData(filters);
+        }
+
+        function onFeedbackLoaded(result) {
+            if (result.error) {
+                showMessage('Error loading feedback: ' + result.error, 'error');
+                return;
+            }
+
+            feedbackData = result.data;
+            updateDashboardStats(result.summary);
+            renderFeedbackList(result.data.slice(0, 10)); // Show recent 10
+        }
+
+        function updateDashboardStats(summary) {
+            document.getElementById('total-feedback').textContent = summary.total || 0;
+            document.getElementById('positive-feedback').textContent = summary.positive || 0;
+            document.getElementById('negative-feedback').textContent = summary.negative || 0;
+            document.getElementById('neutral-feedback').textContent = summary.neutral || 0;
+        }
+
+        function renderFeedbackList(data) {
+            const container = document.getElementById('feedback-list');
+            
+            if (data.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #5f6368;">No feedback found.</p>';
+                return;
+            }
+
+            container.innerHTML = data.map(feedback => `
+                <div class="feedback-item">
+                    <div class="feedback-header">
+                        <div class="customer-name">${feedback['Customer Name'] || 'Anonymous'}</div>
+                        <div class="sentiment-badge sentiment-${(feedback['Sentiment Label'] || 'neutral').toLowerCase()}">
+                            ${feedback['Sentiment Label'] || 'Neutral'}
+                        </div>
+                    </div>
+                    <div class="feedback-text">${truncateText(feedback['Feedback Text'] || '', 150)}</div>
+                    <div class="feedback-meta">
+                        <div>
+                            ${feedback.Category ? `<span class="category-tag">${feedback.Category}</span>` : ''}
+                            ${feedback.Source || 'Manual'}
+                        </div>
+                        <div>${new Date(feedback.Timestamp).toLocaleDateString()}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function loadMetadata() {
+            google.script.run
+                .withSuccessHandler(onMetadataLoaded)
+                .withFailureHandler(onError)
+                .getFeedbackMetadata();
+        }
+
+        function onMetadataLoaded(metadata) {
+            feedbackMetadata = metadata;
+            
+            // Update category filters
+            const categorySelects = ['filter-category', 'feedback-category'];
+            categorySelects.forEach(selectId => {
+                const select = document.getElementById(selectId);
+                if (select && selectId === 'filter-category') {
+                    select.innerHTML = '<option value="">All Categories</option>' +
+                        metadata.categories.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+                }
+            });
+        }
+
+        function applyFilters() {
+            const filters = {
+                category: document.getElementById('filter-category').value,
+                sentiment: document.getElementById('filter-sentiment').value,
+                startDate: document.getElementById('filter-start-date').value,
+                endDate: document.getElementById('filter-end-date').value
+            };
+
+            loadFeedbackData(filters);
+        }
+
+        // Collection Functions
+        function showManualEntry() {
+            document.getElementById('manual-entry').classList.remove('hidden');
+            document.getElementById('form-import').classList.add('hidden');
+        }
+
+        function showFormImport() {
+            document.getElementById('form-import').classList.remove('hidden');
+            document.getElementById('manual-entry').classList.add('hidden');
+        }
+
+        function submitFeedback() {
+            const feedbackData = {
+                customerName: document.getElementById('customer-name').value,
+                email: document.getElementById('customer-email').value,
+                feedbackText: document.getElementById('feedback-text').value,
+                category: document.getElementById('feedback-category').value,
+                priority: document.getElementById('feedback-priority').value,
+                tags: document.getElementById('feedback-tags').value,
+                source: 'Manual Entry'
+            };
+
+            if (!feedbackData.feedbackText.trim()) {
+                showMessage('Please enter feedback text.', 'error');
+                return;
+            }
+
+            google.script.run
+                .withSuccessHandler(onFeedbackAdded)
+                .withFailureHandler(onError)
+                .addFeedback(feedbackData);
+        }
+
+        function onFeedbackAdded(result) {
+            if (result.success) {
+                showMessage('Feedback added successfully!', 'success');
+                clearFeedbackForm();
+                refreshDashboard();
+            } else {
+                showMessage('Error adding feedback: ' + result.error, 'error');
+            }
+        }
+
+        function clearFeedbackForm() {
+            document.getElementById('customer-name').value = '';
+            document.getElementById('customer-email').value = '';
+            document.getElementById('feedback-text').value = '';
+            document.getElementById('feedback-category').value = '';
+            document.getElementById('feedback-priority').value = 'Medium';
+            document.getElementById('feedback-tags').value = '';
+        }
+
+        function importFromForm() {
+            const formUrl = document.getElementById('form-url').value.trim();
+            
+            if (!formUrl) {
+                showMessage('Please enter a Google Form URL.', 'error');
+                return;
+            }
+
+            google.script.run
+                .withSuccessHandler(onFormImported)
+                .withFailureHandler(onError)
+                .importFromGoogleForm(formUrl);
+        }
+
+        function onFormImported(result) {
+            if (result.success) {
+                showMessage(`Successfully imported ${result.imported} feedback entries.`, 'success');
+                document.getElementById('form-url').value = '';
+                refreshDashboard();
+            } else {
+                showMessage('Import failed: ' + result.error, 'error');
+            }
+        }
+
+        // Analysis Functions
+        function analyzeSentiment() {
+            google.script.run
+                .withSuccessHandler(onSentimentAnalyzed)
+                .withFailureHandler(onError)
+                .analyzeFeedbackSentiment();
+        }
+
+        function onSentimentAnalyzed(result) {
+            if (result.success) {
+                showMessage(`Analyzed sentiment for ${result.processed} feedback entries.`, 'success');
+                refreshDashboard();
+            } else {
+                showMessage('Sentiment analysis failed: ' + result.error, 'error');
+            }
+        }
+
+        function categorizeFeedback() {
+            google.script.run
+                .withSuccessHandler(onFeedbackCategorized)
+                .withFailureHandler(onError)
+                .autoCategorizeFeedback();
+        }
+
+        function onFeedbackCategorized(result) {
+            if (result.success) {
+                showMessage(`Categorized ${result.categorized} feedback entries.`, 'success');
+                refreshDashboard();
+            } else {
+                showMessage('Auto-categorization failed: ' + result.error, 'error');
+            }
+        }
+
+        function runFullAnalysis() {
+            showMessage('Running complete analysis...', 'info');
+            
+            // Run sentiment analysis first
+            google.script.run
+                .withSuccessHandler(() => {
+                    // Then categorize
+                    google.script.run
+                        .withSuccessHandler(() => {
+                            showMessage('Complete analysis finished!', 'success');
+                            refreshDashboard();
+                        })
+                        .withFailureHandler(onError)
+                        .autoCategorizeFeedback();
+                })
+                .withFailureHandler(onError)
+                .analyzeFeedbackSentiment();
+        }
+
+        // Reporting Functions
+        function generateReport() {
+            const config = {
+                type: document.getElementById('report-type').value,
+                filters: {
+                    startDate: document.getElementById('report-start-date').value,
+                    endDate: document.getElementById('report-end-date').value
+                },
+                createSheet: true
+            };
+
+            google.script.run
+                .withSuccessHandler(onReportGenerated)
+                .withFailureHandler(onError)
+                .generateFeedbackReport(config);
+        }
+
+        function onReportGenerated(result) {
+            if (result.success) {
+                showMessage('Report generated successfully!', 'success');
+                renderReportPreview(result.report);
+            } else {
+                showMessage('Report generation failed: ' + result.error, 'error');
+            }
+        }
+
+        function renderReportPreview(report) {
+            const container = document.getElementById('report-content');
+            
+            let html = `
+                <div style="margin-bottom: 16px;">
+                    <strong>Summary:</strong><br>
+                    Total: ${report.summary.total}, 
+                    Positive: ${report.summary.positive}, 
+                    Negative: ${report.summary.negative}, 
+                    Neutral: ${report.summary.neutral}
+                </div>
+            `;
+
+            if (report.insights && report.insights.length > 0) {
+                html += '<div style="margin-bottom: 16px;"><strong>Key Insights:</strong>';
+                report.insights.forEach(insight => {
+                    html += `
+                        <div class="insight-item">
+                            <div class="insight-title">${insight.title}</div>
+                            <div class="insight-desc">${insight.description}</div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+            }
+
+            container.innerHTML = html;
+            document.getElementById('report-preview').classList.remove('hidden');
+        }
+
+        // Utility Functions
+        function truncateText(text, maxLength) {
+            if (text.length <= maxLength) return text;
+            return text.substring(0, maxLength) + '...';
+        }
+
+        function showMessage(message, type) {
+            const statusDiv = document.getElementById('status-message');
+            statusDiv.innerHTML = `<div class="${type}">${message}</div>`;
+            setTimeout(() => {
+                statusDiv.innerHTML = '';
+            }, 5000);
+        }
+
+        function onError(error) {
+            console.error('Error:', error);
+            showMessage('An error occurred: ' + error.toString(), 'error');
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            refreshDashboard();
+        });
+    </script>
+</body>
+</html>
