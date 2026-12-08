@@ -255,7 +255,7 @@
             color: #1a73e8;
             padding: 2px 6px;
             border-radius: 8px;
-            font-size: 10px;
+            font-size: 11px;
         }
 
         .filter-section {
@@ -352,6 +352,15 @@
             margin-bottom: 12px;
         }
 
+        .info {
+            background-color: #e8f0fe;
+            color: #1a73e8;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 12px;
+        }
+
         .material-icons {
             font-size: 18px;
         }
@@ -364,6 +373,130 @@
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 8px;
+        }
+
+        .sentiment-no-signal {
+            background-color: #f1f3f4;
+            color: #5f6368;
+        }
+
+        .stat-card-wide {
+            grid-column: 1 / -1;
+        }
+
+        .method-note {
+            background-color: #f8f9fa;
+            border: 1px solid #e8eaed;
+            border-left: 3px solid #1a73e8;
+            border-radius: 6px;
+            padding: 10px 12px;
+            font-size: 11px;
+            line-height: 1.55;
+            color: #3c4043;
+            margin-bottom: 16px;
+        }
+
+        .method-note strong {
+            display: block;
+            font-size: 12px;
+            margin-bottom: 6px;
+            color: #202124;
+        }
+
+        .method-note p {
+            margin-bottom: 8px;
+        }
+
+        .method-note p:last-child {
+            margin-bottom: 0;
+        }
+
+        .link-btn {
+            background: none;
+            border: none;
+            padding: 0;
+            color: #1a73e8;
+            font-size: 11px;
+            font-family: inherit;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+
+        .kv {
+            font-size: 11px;
+            line-height: 1.5;
+            color: #5f6368;
+            margin-bottom: 8px;
+        }
+
+        .theme-card {
+            border: 1px solid #e8eaed;
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+        }
+
+        .theme-term {
+            font-weight: 500;
+            font-size: 13px;
+            color: #202124;
+        }
+
+        .theme-meta {
+            font-size: 11px;
+            color: #5f6368;
+            margin: 4px 0 6px;
+            line-height: 1.5;
+        }
+
+        .theme-example {
+            font-size: 11px;
+            color: #5f6368;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+            padding: 6px 8px;
+            margin-bottom: 4px;
+            line-height: 1.45;
+        }
+
+        .term-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 11px;
+            padding: 5px 0;
+            border-bottom: 1px solid #f1f3f4;
+        }
+
+        .term-row:last-child {
+            border-bottom: none;
+        }
+
+        .term-word {
+            color: #3c4043;
+        }
+
+        .term-value {
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .nps-value {
+            font-size: 28px;
+            font-weight: 600;
+            text-align: center;
+            color: #1a73e8;
+            margin: 4px 0;
+        }
+
+        .warn {
+            background-color: #fef7e0;
+            color: #8a5300;
+            border-radius: 4px;
+            padding: 8px 10px;
+            font-size: 11px;
+            line-height: 1.5;
+            margin-bottom: 8px;
         }
     </style>
 </head>
@@ -401,7 +534,21 @@
                         <div class="stat-value neutral" id="neutral-feedback">0</div>
                         <div class="stat-label">Neutral</div>
                     </div>
+                    <div class="stat-card stat-card-wide">
+                        <div class="stat-value" id="nosignal-feedback">0</div>
+                        <div class="stat-label">No sentiment signal found</div>
+                    </div>
                 </div>
+            </div>
+
+            <div class="method-note">
+                <strong>How these labels are produced</strong>
+                <p>Lexicon scoring: each comment is matched against a fixed English word list where every
+                   term carries its own polarity weight, with negation, intensifier and contrast handling.
+                   It is not machine learning and it cannot read sarcasm.</p>
+                <p>"No sentiment signal found" means the word list matched nothing in that comment. That is
+                   not the same as a measured neutral, and it is what non-English feedback is reported as.
+                   <button type="button" class="link-btn" onclick="switchToAnalyze()">Read the full method and check any score</button></p>
             </div>
 
             <div class="form-group">
@@ -415,22 +562,23 @@
                 <h3 style="margin-bottom: 8px; font-size: 14px;">Filter Feedback</h3>
                 <div class="filter-row">
                     <div>
-                        <select class="form-select" id="filter-category">
+                        <select class="form-select" id="filter-category" aria-label="Filter by category">
                             <option value="">All Categories</option>
                         </select>
                     </div>
                     <div>
-                        <select class="form-select" id="filter-sentiment">
+                        <select class="form-select" id="filter-sentiment" aria-label="Filter by sentiment">
                             <option value="">All Sentiments</option>
                             <option value="Positive">Positive</option>
                             <option value="Negative">Negative</option>
                             <option value="Neutral">Neutral</option>
+                            <option value="No Signal">No signal</option>
                         </select>
                     </div>
                 </div>
                 <div class="date-range">
-                    <input type="date" class="form-input" id="filter-start-date">
-                    <input type="date" class="form-input" id="filter-end-date">
+                    <input type="date" class="form-input" id="filter-start-date" aria-label="Filter start date">
+                    <input type="date" class="form-input" id="filter-end-date" aria-label="Filter end date">
                 </div>
                 <div style="margin-top: 8px;">
                     <button class="btn btn-primary" onclick="applyFilters()" style="width: 100%;">
@@ -463,24 +611,24 @@
                 <div class="report-title">Add Feedback Manually</div>
                 
                 <div class="form-group">
-                    <label class="form-label">Customer Name:</label>
+                    <label class="form-label" for="customer-name">Customer Name:</label>
                     <input type="text" class="form-input" id="customer-name" placeholder="John Doe">
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">Email (Optional):</label>
+                    <label class="form-label" for="customer-email">Email (Optional):</label>
                     <input type="email" class="form-input" id="customer-email" placeholder="john@example.com">
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">Feedback Text:</label>
+                    <label class="form-label" for="feedback-text">Feedback Text:</label>
                     <textarea class="form-textarea" id="feedback-text" placeholder="Enter the customer feedback..."></textarea>
                 </div>
 
                 <div class="form-group">
                     <div class="filter-row">
                         <div>
-                            <label class="form-label">Category:</label>
+                            <label class="form-label" for="feedback-category">Category:</label>
                             <select class="form-select" id="feedback-category">
                                 <option value="">Select Category</option>
                                 <option value="Product">Product</option>
@@ -494,7 +642,7 @@
                             </select>
                         </div>
                         <div>
-                            <label class="form-label">Priority:</label>
+                            <label class="form-label" for="feedback-priority">Priority:</label>
                             <select class="form-select" id="feedback-priority">
                                 <option value="Low">Low</option>
                                 <option value="Medium" selected>Medium</option>
@@ -506,7 +654,7 @@
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">Tags (comma-separated):</label>
+                    <label class="form-label" for="feedback-tags">Tags (comma-separated):</label>
                     <input type="text" class="form-input" id="feedback-tags" placeholder="bug, ui, mobile">
                 </div>
 
@@ -523,7 +671,7 @@
                 <div class="report-title">Import from Google Form</div>
                 
                 <div class="form-group">
-                    <label class="form-label">Google Form URL:</label>
+                    <label class="form-label" for="form-url">Google Form URL:</label>
                     <input type="text" class="form-input" id="form-url" 
                            placeholder="https://docs.google.com/forms/d/...">
                 </div>
@@ -555,9 +703,28 @@
                 </div>
             </div>
 
+            <div class="method-note">
+                <strong>How the sentiment score is computed</strong>
+                <p>Every comment is scored against a fixed English word list of
+                   <span id="lexicon-size">a few hundred</span> terms, each carrying its own polarity weight.
+                   The scorer handles negation within a three-word scope that a comma, full stop or
+                   "but" ends, so "not good" does not read as positive and "no problems" does not read as
+                   negative. It also handles intensifiers and downtoners such as "very" and "slightly",
+                   weights the clause after "but" or "however" more heavily, and treats ALL-CAPS words,
+                   repeated exclamation marks and common emoji as intensity. It runs inside this
+                   spreadsheet; no feedback text is sent to any external service or model.</p>
+                <p>It is not machine learning. It does not understand sarcasm, irony, industry jargon or
+                   the situation a customer is writing about, and the word list is English only. Feedback
+                   in another language is reported as "no sentiment signal found" rather than scored, so a
+                   comment the list cannot read is never passed off as neutral. Treat the label as a triage
+                   aid for sorting a queue, not a verdict on what someone meant.</p>
+                <p>Confidence is a counted figure: the share of a comment's words that the list actually
+                   matched. Use "Explain a score" below to see exactly which words produced any result.</p>
+            </div>
+
             <div class="report-section">
                 <div class="report-title">Analysis Tools</div>
-                
+
                 <div class="form-group">
                     <button class="btn btn-secondary btn-full" onclick="runFullAnalysis()">
                         <i class="material-icons">analytics</i>
@@ -566,13 +733,108 @@
                 </div>
 
                 <div class="form-group" style="font-size: 12px; color: #5f6368;">
-                    <p>Complete analysis includes sentiment analysis, auto-categorization, and trend identification.</p>
+                    <p>Complete analysis scores sentiment for every unscored row, then applies keyword
+                       categorization. Rows that already carry a sentiment label are left alone.</p>
                 </div>
             </div>
 
             <div id="analysis-results" class="report-section hidden">
                 <div class="report-title">Analysis Results</div>
                 <div id="analysis-content"></div>
+            </div>
+
+            <div class="report-section">
+                <div class="report-title">Explain a score</div>
+                <div class="kv">Paste any comment to see the words that drove its score, including which
+                    ones were negated or scaled. Every item in the Dashboard list also has an Explain link.</div>
+
+                <div class="form-group">
+                    <label class="form-label" for="explain-text">Feedback text:</label>
+                    <textarea class="form-textarea" id="explain-text"
+                              placeholder="The checkout is not good and extremely slow, but support was excellent"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <button class="btn btn-secondary btn-full" onclick="explainScore()">
+                        <i class="material-icons">search</i>
+                        Explain this score
+                    </button>
+                </div>
+
+                <div id="explain-result"></div>
+            </div>
+
+            <div class="report-section">
+                <div class="report-title">Themes by keyword frequency</div>
+                <div class="kv">Words and two-word phrases are counted by how many feedback rows contain
+                    them, after common filler words are dropped. Terms that appear in almost every row are
+                    ranked lower, because they describe the whole data set rather than a theme inside it.
+                    Each count is the true number of matching rows.</div>
+
+                <div class="filter-row">
+                    <div>
+                        <label class="form-label" for="theme-min-support">Minimum rows:</label>
+                        <input type="number" min="1" step="1" class="form-input" id="theme-min-support" value="2">
+                    </div>
+                    <div>
+                        <label class="form-label" for="theme-max">Show up to:</label>
+                        <input type="number" min="1" max="30" step="1" class="form-input" id="theme-max" value="12">
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-top: 8px;">
+                    <button class="btn btn-primary btn-full" onclick="clusterThemes()">
+                        <i class="material-icons">workspaces</i>
+                        Cluster themes
+                    </button>
+                </div>
+
+                <div id="themes-result"></div>
+            </div>
+
+            <div class="report-section">
+                <div class="report-title">Net Promoter Score</div>
+                <div class="kv">NPS needs a column of 0-10 answers to "how likely are you to recommend us".
+                    Rows that are empty, not numeric, not whole numbers or outside 0-10 are counted as
+                    unusable and reported; they are never rescaled to fit.</div>
+
+                <div class="form-group">
+                    <label class="form-label" for="nps-column">Score column (0-10):</label>
+                    <select class="form-select" id="nps-column">
+                        <option value="">Loading columns...</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <button class="btn btn-primary btn-full" onclick="calculateNps()">
+                        <i class="material-icons">speed</i>
+                        Calculate NPS
+                    </button>
+                </div>
+
+                <div id="nps-result"></div>
+            </div>
+
+            <div class="report-section">
+                <div class="report-title">Timestamps on generated sheets</div>
+                <div class="kv" id="timezone-in-effect">Time zone in effect: loading...</div>
+
+                <div class="form-group">
+                    <label class="form-label" for="setting-timezone">Time zone:</label>
+                    <input type="text" class="form-input" id="setting-timezone" placeholder="Europe/Paris">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="setting-date-format">Date format:</label>
+                    <select class="form-select" id="setting-date-format"></select>
+                </div>
+
+                <div class="form-group">
+                    <button class="btn btn-secondary btn-full" onclick="saveSettings()">
+                        <i class="material-icons">save</i>
+                        Save timestamp settings
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -582,7 +844,7 @@
                 <div class="report-title">Generate Report</div>
                 
                 <div class="form-group">
-                    <label class="form-label">Report Type:</label>
+                    <label class="form-label" for="report-type">Report Type:</label>
                     <select class="form-select" id="report-type">
                         <option value="summary">Summary Report</option>
                         <option value="detailed">Detailed Analysis</option>
@@ -592,10 +854,10 @@
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">Date Range:</label>
+                    <label class="form-label" for="report-start-date">Date Range:</label>
                     <div class="date-range">
                         <input type="date" class="form-input" id="report-start-date">
-                        <input type="date" class="form-input" id="report-end-date">
+                        <input type="date" class="form-input" id="report-end-date" aria-label="Report end date">
                     </div>
                 </div>
 
@@ -617,22 +879,41 @@
     </div>
 
     <script>
+        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
         let feedbackData = [];
+        let displayedFeedback = [];
         let feedbackMetadata = { categories: [], tags: [], sources: [] };
+        let analyzeTabLoaded = false;
+
+        const TAB_ORDER = ['dashboard', 'collect', 'analyze', 'report'];
 
         // Tab Management
-        function switchTab(tabName) {
-            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+        function activateTab(tabName) {
+            const index = TAB_ORDER.indexOf(tabName);
+            document.querySelectorAll('.tab').forEach((tab, position) => {
+                tab.classList.toggle('active', position === index);
+            });
             document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
-            
-            event.target.classList.add('active');
-            document.getElementById(tabName + '-tab').classList.add('active');
-            
+
+            const target = document.getElementById(tabName + '-tab');
+            if (target) target.classList.add('active');
+
             if (tabName === 'dashboard') {
                 refreshDashboard();
             } else if (tabName === 'collect') {
                 loadMetadata();
+            } else if (tabName === 'analyze') {
+                loadAnalyzeTab();
             }
+        }
+
+        function switchTab(tabName) {
+            activateTab(tabName);
+        }
+
+        function switchToAnalyze() {
+            activateTab('analyze');
         }
 
         // Dashboard Functions
@@ -664,31 +945,51 @@
             document.getElementById('positive-feedback').textContent = summary.positive || 0;
             document.getElementById('negative-feedback').textContent = summary.negative || 0;
             document.getElementById('neutral-feedback').textContent = summary.neutral || 0;
+            document.getElementById('nosignal-feedback').textContent = summary.noSignal || 0;
+        }
+
+        // Maps a label to its badge class without letting the label text become
+        // part of the class name.
+        function sentimentClass(label) {
+            const key = String(label == null ? '' : label).toLowerCase();
+            if (key === 'positive') return 'sentiment-positive';
+            if (key === 'negative') return 'sentiment-negative';
+            if (key === 'neutral') return 'sentiment-neutral';
+            return 'sentiment-no-signal';
+        }
+
+        function sentimentLabelText(label) {
+            const value = String(label == null ? '' : label).trim();
+            return value || 'Not scored yet';
         }
 
         function renderFeedbackList(data) {
             const container = document.getElementById('feedback-list');
-            
+            displayedFeedback = data;
+
             if (data.length === 0) {
                 container.innerHTML = '<p style="text-align: center; color: #5f6368;">No feedback found.</p>';
                 return;
             }
 
-            container.innerHTML = data.map(feedback => `
+            container.innerHTML = data.map((feedback, index) => `
                 <div class="feedback-item">
                     <div class="feedback-header">
-                        <div class="customer-name">${feedback['Customer Name'] || 'Anonymous'}</div>
-                        <div class="sentiment-badge sentiment-${(feedback['Sentiment Label'] || 'neutral').toLowerCase()}">
-                            ${feedback['Sentiment Label'] || 'Neutral'}
+                        <div class="customer-name">${escapeHtml(feedback['Customer Name'] || 'Anonymous')}</div>
+                        <div class="sentiment-badge ${sentimentClass(feedback['Sentiment Label'])}">
+                            ${escapeHtml(sentimentLabelText(feedback['Sentiment Label']))}
                         </div>
                     </div>
-                    <div class="feedback-text">${truncateText(feedback['Feedback Text'] || '', 150)}</div>
+                    <div class="feedback-text">${escapeHtml(truncateText(feedback['Feedback Text'] || '', 150))}</div>
                     <div class="feedback-meta">
                         <div>
-                            ${feedback.Category ? `<span class="category-tag">${feedback.Category}</span>` : ''}
-                            ${feedback.Source || 'Manual'}
+                            ${feedback.Category ? `<span class="category-tag">${escapeHtml(feedback.Category)}</span>` : ''}
+                            ${escapeHtml(feedback.Source || 'Manual')}
                         </div>
-                        <div>${new Date(feedback.Timestamp).toLocaleDateString()}</div>
+                        <div>${escapeHtml(new Date(feedback.Timestamp).toLocaleDateString())}</div>
+                    </div>
+                    <div style="margin-top: 6px;">
+                        <button type="button" class="link-btn" onclick="explainListItem(${index})">Explain this score</button>
                     </div>
                 </div>
             `).join('');
@@ -710,7 +1011,7 @@
                 const select = document.getElementById(selectId);
                 if (select && selectId === 'filter-category') {
                     select.innerHTML = '<option value="">All Categories</option>' +
-                        metadata.categories.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+                        metadata.categories.map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join('');
                 }
             });
         }
@@ -811,12 +1112,30 @@
         }
 
         function onSentimentAnalyzed(result) {
-            if (result.success) {
-                showMessage(`Analyzed sentiment for ${result.processed} feedback entries.`, 'success');
-                refreshDashboard();
-            } else {
+            if (!result.success) {
                 showMessage('Sentiment analysis failed: ' + result.error, 'error');
+                return;
             }
+
+            showMessage(`Scored ${result.processed} feedback entries.`, 'success');
+
+            const counts = result.counts || {};
+            const panel = document.getElementById('analysis-content');
+            if (panel) {
+                panel.innerHTML = `
+                    <div class="kv">${escapeHtml(result.processed)} rows scored:
+                        ${escapeHtml(counts.Positive || 0)} positive,
+                        ${escapeHtml(counts.Neutral || 0)} neutral,
+                        ${escapeHtml(counts.Negative || 0)} negative,
+                        ${escapeHtml(counts['No Signal'] || 0)} with no sentiment signal found.</div>
+                    <div class="kv">Average word-list coverage across those rows:
+                        ${escapeHtml(Math.round((result.averageCoverage || 0) * 100))}% of words matched.</div>
+                    <div class="kv">${escapeHtml(result.method)}</div>
+                `;
+                document.getElementById('analysis-results').classList.remove('hidden');
+            }
+
+            refreshDashboard();
         }
 
         function categorizeFeedback() {
@@ -837,16 +1156,14 @@
 
         function runFullAnalysis() {
             showMessage('Running complete analysis...', 'info');
-            
-            // Run sentiment analysis first
+
+            // Sentiment first, then keyword categorization. Each step reports
+            // what it actually did.
             google.script.run
-                .withSuccessHandler(() => {
-                    // Then categorize
+                .withSuccessHandler(sentimentResult => {
+                    onSentimentAnalyzed(sentimentResult);
                     google.script.run
-                        .withSuccessHandler(() => {
-                            showMessage('Complete analysis finished!', 'success');
-                            refreshDashboard();
-                        })
+                        .withSuccessHandler(onFeedbackCategorized)
                         .withFailureHandler(onError)
                         .autoCategorizeFeedback();
                 })
@@ -886,10 +1203,10 @@
             let html = `
                 <div style="margin-bottom: 16px;">
                     <strong>Summary:</strong><br>
-                    Total: ${report.summary.total}, 
-                    Positive: ${report.summary.positive}, 
-                    Negative: ${report.summary.negative}, 
-                    Neutral: ${report.summary.neutral}
+                    Total: ${escapeHtml(report.summary.total)},
+                    Positive: ${escapeHtml(report.summary.positive)},
+                    Negative: ${escapeHtml(report.summary.negative)},
+                    Neutral: ${escapeHtml(report.summary.neutral)}
                 </div>
             `;
 
@@ -898,8 +1215,8 @@
                 report.insights.forEach(insight => {
                     html += `
                         <div class="insight-item">
-                            <div class="insight-title">${insight.title}</div>
-                            <div class="insight-desc">${insight.description}</div>
+                            <div class="insight-title">${escapeHtml(insight.title)}</div>
+                            <div class="insight-desc">${escapeHtml(insight.description)}</div>
                         </div>
                     `;
                 });
@@ -910,6 +1227,241 @@
             document.getElementById('report-preview').classList.remove('hidden');
         }
 
+        // Analyze tab: method facts, score explanations, themes, NPS, settings
+        function loadAnalyzeTab() {
+            if (analyzeTabLoaded) return;
+            analyzeTabLoaded = true;
+
+            google.script.run
+                .withSuccessHandler(onMethodInfoLoaded)
+                .withFailureHandler(onError)
+                .getSentimentMethodInfo();
+
+            google.script.run
+                .withSuccessHandler(onNpsColumnsLoaded)
+                .withFailureHandler(onError)
+                .getFeedbackColumnOptions();
+
+            google.script.run
+                .withSuccessHandler(onSettingsLoaded)
+                .withFailureHandler(onError)
+                .getFeedbackFlowSettings();
+        }
+
+        function onMethodInfoLoaded(info) {
+            if (!info || !info.success) return;
+            document.getElementById('lexicon-size').textContent = info.lexiconSize;
+        }
+
+        function onNpsColumnsLoaded(result) {
+            const select = document.getElementById('nps-column');
+            if (!result || !result.success) {
+                select.innerHTML = '<option value="">No columns available</option>';
+                return;
+            }
+            const preferred = result.likely && result.likely.length ? result.likely[0] : '';
+            select.innerHTML = '<option value="">Choose a column</option>' +
+                result.columns.map(name =>
+                    `<option value="${escapeHtml(name)}"${name === preferred ? ' selected' : ''}>${escapeHtml(name)}</option>`
+                ).join('');
+        }
+
+        function onSettingsLoaded(result) {
+            if (!result || !result.success) return;
+            const settings = result.settings;
+
+            document.getElementById('timezone-in-effect').textContent =
+                'Time zone in effect: ' + settings.timezone + ' (' + settings.timezoneSource +
+                '). Example stamp: ' + result.sampleStamp;
+            document.getElementById('setting-timezone').value = settings.timezone;
+            document.getElementById('setting-date-format').innerHTML = result.dateFormats.map(format =>
+                `<option value="${escapeHtml(format)}"${format === settings.dateFormat ? ' selected' : ''}>${escapeHtml(format)}</option>`
+            ).join('');
+            document.getElementById('theme-min-support').value = settings.minSupport;
+        }
+
+        function saveSettings() {
+            google.script.run
+                .withSuccessHandler(result => {
+                    if (result.success) {
+                        showMessage('Timestamp settings saved.', 'success');
+                        // Re-read from the server so the panel shows what was
+                        // actually stored, not what was typed.
+                        google.script.run
+                            .withSuccessHandler(onSettingsLoaded)
+                            .withFailureHandler(onError)
+                            .getFeedbackFlowSettings();
+                    } else {
+                        showMessage(result.error, 'error');
+                    }
+                })
+                .withFailureHandler(onError)
+                .saveFeedbackFlowSettings({
+                    timezone: document.getElementById('setting-timezone').value,
+                    dateFormat: document.getElementById('setting-date-format').value,
+                    minSupport: document.getElementById('theme-min-support').value
+                });
+        }
+
+        function explainListItem(index) {
+            const entry = displayedFeedback[index];
+            if (!entry) return;
+            document.getElementById('explain-text').value = entry['Feedback Text'] || '';
+            activateTab('analyze');
+            explainScore();
+        }
+
+        function explainScore() {
+            const text = document.getElementById('explain-text').value;
+            if (!text.trim()) {
+                showMessage('Enter or pick some feedback text first.', 'error');
+                return;
+            }
+            document.getElementById('explain-result').innerHTML = '<div class="loading">Scoring...</div>';
+            google.script.run
+                .withSuccessHandler(renderExplanation)
+                .withFailureHandler(onError)
+                .explainFeedbackSentiment(text);
+        }
+
+        function describeTerm(term) {
+            let text = term.term + ' (weight ' + term.base + ')';
+            const notes = [];
+            if (term.negatedBy) notes.push('negated by "' + term.negatedBy + '"');
+            if (term.scaledBy) notes.push('scaled by "' + term.scaledBy + '"');
+            if (term.shouted) notes.push('ALL CAPS');
+            if (term.clauseWeight > 1) notes.push('after contrast');
+            else if (term.clauseWeight < 1) notes.push('before contrast');
+            if (notes.length) text += ' - ' + notes.join(', ');
+            return text;
+        }
+
+        function renderExplanation(result) {
+            const container = document.getElementById('explain-result');
+
+            if (!result.success) {
+                container.innerHTML = `<div class="error">${escapeHtml(result.error)}</div>`;
+                return;
+            }
+
+            const scoreText = result.score === '' ? 'no score' : result.score;
+            let html = `
+                <div style="margin-bottom: 8px;">
+                    <span class="sentiment-badge ${sentimentClass(result.label)}">${escapeHtml(result.label)}</span>
+                </div>
+                <div class="kv">Compound score ${escapeHtml(scoreText)}. Confidence ${escapeHtml(result.confidence)},
+                    from ${escapeHtml(result.matchedCount)} of ${escapeHtml(result.tokenCount)} words matched
+                    (${escapeHtml(result.coveragePercent)}%).</div>
+                <div class="kv">${escapeHtml(result.reason)}</div>
+            `;
+
+            if (!result.terms.length) {
+                html += '<div class="warn">No word in this text appears in the word list, so there is nothing to show.</div>';
+            } else {
+                html += result.terms.map(term => `
+                    <div class="term-row">
+                        <span class="term-word">${escapeHtml(describeTerm(term))}</span>
+                        <span class="term-value">${escapeHtml(term.applied)}</span>
+                    </div>
+                `).join('');
+            }
+
+            container.innerHTML = html;
+        }
+
+        function clusterThemes() {
+            document.getElementById('themes-result').innerHTML = '<div class="loading">Counting terms...</div>';
+            google.script.run
+                .withSuccessHandler(renderThemes)
+                .withFailureHandler(onError)
+                .analyzeFeedbackThemes({
+                    minSupport: document.getElementById('theme-min-support').value,
+                    maxThemes: document.getElementById('theme-max').value,
+                    writeSheet: true
+                });
+        }
+
+        function renderThemes(result) {
+            const container = document.getElementById('themes-result');
+
+            if (!result.success) {
+                container.innerHTML = `<div class="error">${escapeHtml(result.error)}</div>`;
+                return;
+            }
+
+            let html = `<div class="kv">${escapeHtml(result.analysedRows)} feedback rows read.
+                Minimum support: ${escapeHtml(result.minSupport)} rows.
+                ${escapeHtml(result.sheetMessage)}</div>`;
+
+            if (!result.themes.length) {
+                html += `<div class="warn">No term appeared in at least ${escapeHtml(result.minSupport)} rows.
+                    Lower the minimum to see less frequent terms.</div>`;
+                container.innerHTML = html;
+                return;
+            }
+
+            html += result.themes.map(theme => `
+                <div class="theme-card">
+                    <div class="theme-term">${escapeHtml(theme.term)}
+                        <span class="category-tag">${escapeHtml(theme.kind)}</span></div>
+                    <div class="theme-meta">${escapeHtml(theme.count)} of ${escapeHtml(result.analysedRows)} rows
+                        (${escapeHtml(theme.sharePercent)}%) &middot;
+                        ${escapeHtml(theme.positive)} positive, ${escapeHtml(theme.neutral)} neutral,
+                        ${escapeHtml(theme.negative)} negative, ${escapeHtml(theme.noSignal)} no signal</div>
+                    ${theme.examples.map(example => `<div class="theme-example">${escapeHtml(example)}</div>`).join('')}
+                </div>
+            `).join('');
+
+            container.innerHTML = html;
+        }
+
+        function calculateNps() {
+            const column = document.getElementById('nps-column').value;
+            if (!column) {
+                showMessage('Choose the column holding the 0-10 score.', 'error');
+                return;
+            }
+            document.getElementById('nps-result').innerHTML = '<div class="loading">Reading scores...</div>';
+            google.script.run
+                .withSuccessHandler(renderNps)
+                .withFailureHandler(onError)
+                .computeNpsReport({ scoreColumn: column, writeSheet: true });
+        }
+
+        function renderNps(result) {
+            const container = document.getElementById('nps-result');
+
+            if (!result.success) {
+                let html = `<div class="error">${escapeHtml(result.error)}</div>`;
+                if (result.unusableReasons && result.unusableReasons.length) {
+                    html += `<div class="kv">Rows skipped: ${escapeHtml(result.unusableReasons.join(', '))}.</div>`;
+                }
+                container.innerHTML = html;
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="nps-value">${escapeHtml(result.nps)}</div>
+                <div class="kv" style="text-align: center;">from ${escapeHtml(result.responseCount)} responses</div>
+                <div class="term-row">
+                    <span class="term-word">Promoters (9-10)</span>
+                    <span class="term-value">${escapeHtml(result.promoters)} &middot; ${escapeHtml(result.promoterPercent)}%</span>
+                </div>
+                <div class="term-row">
+                    <span class="term-word">Passives (7-8)</span>
+                    <span class="term-value">${escapeHtml(result.passives)} &middot; ${escapeHtml(result.passivePercent)}%</span>
+                </div>
+                <div class="term-row">
+                    <span class="term-word">Detractors (0-6)</span>
+                    <span class="term-value">${escapeHtml(result.detractors)} &middot; ${escapeHtml(result.detractorPercent)}%</span>
+                </div>
+                <div class="kv" style="margin-top: 8px;">${escapeHtml(result.rowsRead)} rows read,
+                    ${escapeHtml(result.unusableTotal)} unusable${result.unusableReasons.length ? ' (' + escapeHtml(result.unusableReasons.join(', ')) + ')' : ''}.
+                    Observed range ${escapeHtml(result.observedRange.lowest)} to ${escapeHtml(result.observedRange.highest)}.</div>
+                <div class="kv">${escapeHtml(result.sheetMessage)}</div>
+            `;
+        }
+
         // Utility Functions
         function truncateText(text, maxLength) {
             if (text.length <= maxLength) return text;
@@ -918,7 +1470,7 @@
 
         function showMessage(message, type) {
             const statusDiv = document.getElementById('status-message');
-            statusDiv.innerHTML = `<div class="${type}">${message}</div>`;
+            statusDiv.innerHTML = `<div class="${type}">${escapeHtml(message)}</div>`;
             setTimeout(() => {
                 statusDiv.innerHTML = '';
             }, 5000);
