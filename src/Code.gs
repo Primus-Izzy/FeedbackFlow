@@ -15,11 +15,51 @@ const PROP_TIMEZONE = 'feedbackflow.timezone';
 const PROP_DATE_FORMAT = 'feedbackflow.dateFormat';
 const PROP_MIN_SUPPORT = 'feedbackflow.minSupport';
 const DATE_FORMAT_CHOICES = ['yyyy-MM-dd HH:mm', 'dd/MM/yyyy HH:mm', 'MM/dd/yyyy HH:mm'];
+const VERSION = '1.1.0';
+const HEADERS = [
+  'Timestamp', 'Source', 'Customer ID', 'Customer Name', 'Email',
+  'Feedback Text', 'Category', 'Tags', 'Sentiment Score', 'Sentiment Label',
+  'Priority', 'Status', 'Assigned To', 'Response', 'Response Date'
+];
+const COLUMN_WIDTHS = [140, 100, 100, 150, 200, 300, 120, 150, 100, 100, 80, 100, 120, 250, 120];
+const STATUSES = ['New', 'In Progress', 'Resolved', 'Closed'];
+const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
+const OPEN_STATUSES = ['New', 'In Progress'];
+const EMAIL_PATTERN = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+const IMPORT_KEY_PREFIX = 'feedbackflow_import_';
+const REPORT_TITLES = {
+  summary: 'Summary Report',
+  detailed: 'Detailed Analysis',
+  sentiment: 'Sentiment Trends',
+  categories: 'Category Breakdown'
+};
+
+/**
+ * Keyword lists for automatic categorization, matched as whole words or phrases. When several
+ * categories match equally, the first one listed wins.
+ */
+const CATEGORY_KEYWORDS = {
+  'Bug Report': ['bug', 'bugs', 'error', 'errors', 'broken', 'crash', 'crashes', 'crashed', 'crashing', 'not working',
+    'does not work', 'doesn\'t work', 'glitch', 'fails', 'failed', 'failing', 'issue', 'issues', 'problem', 'problems'],
+  'Feature Request': ['feature request', 'feature', 'features', 'add', 'wish', 'would like', 'would love',
+    'suggest', 'suggestion', 'request', 'enhancement', 'option to', 'ability to', 'improve'],
+  'Performance': ['slow', 'slower', 'fast', 'faster', 'performance', 'speed', 'loading', 'load time', 'lag',
+    'laggy', 'freeze', 'freezes', 'freezing', 'timeout'],
+  'User Experience': ['ui', 'ux', 'interface', 'design', 'usability', 'navigation', 'layout', 'confusing',
+    'intuitive', 'easy to use', 'hard to use', 'menu', 'button'],
+  'Billing': ['billing', 'bill', 'payment', 'pay', 'price', 'pricing', 'cost', 'expensive', 'subscription',
+    'refund', 'charge', 'charged', 'invoice'],
+  'Support': ['help', 'support', 'question', 'how to', 'how do', 'tutorial', 'guide', 'documentation',
+    'docs', 'contact', 'response time', 'agent'],
+  'Product': ['product', 'functionality', 'tool', 'software', 'app', 'quality']
+};
+const DEFAULT_CATEGORY = 'General';
 
 /**
  * Creates the add-on menu when the spreadsheet opens
+ * @param {GoogleAppsScript.Events.SheetsOnOpen=} e
  */
-function onOpen() {
+function onOpen(e) {
   const ui = SpreadsheetApp.getUi();
   ui.createAddonMenu()
     .addItem('Open Feedback Manager', 'showSidebar')
@@ -36,24 +76,26 @@ function onOpen() {
 
 function showSidebar() {
   const html = HtmlService.createHtmlOutputFromFile('Sidebar')
-    .setTitle('FeedbackFlow - Feedback Manager')
-    .setWidth(380);
+    .setTitle('FeedbackFlow - Feedback Manager');
   SpreadsheetApp.getUi().showSidebar(html);
 }
 
 function showAbout() {
   const ui = SpreadsheetApp.getUi();
   ui.alert('FeedbackFlow',
-    'FeedbackFlow v1.0\n\n' +
+    'FeedbackFlow v' + VERSION + '\n\n' +
     'Customer feedback collection and analysis tool for Google Sheets.\n\n' +
     'What it does:\n' +
-    '• Imports feedback from Google Forms\n' +
+    '• Imports feedback from Google Forms and takes it by hand\n' +
     '• Scores sentiment with a fixed English word list\n' +
     '• Keyword categorization and tagging\n' +
+    '• Status tracking for every feedback item\n' +
     '• Theme clustering by term frequency\n' +
-    '• NPS from a 0-10 score column you choose\n\n' +
+    '• NPS from a 0-10 score column you choose\n' +
+    '• Summary, detailed, sentiment-trend and category reports\n\n' +
     'How sentiment is scored:\n' +
     sentimentMethodSummary_() + '\n\n' +
+    'Feedback is stored in the "' + FEEDBACK_SHEET_NAME + '" sheet of this spreadsheet.\n\n' +
     'Author: Isreal Oyarinde',
     ui.ButtonSet.OK);
 }
@@ -63,242 +105,270 @@ function showAbout() {
  */
 function getOrCreateFeedbackSheet() {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = spreadsheet.getSheetByName('Feedback Data');
-  
+  let sheet = spreadsheet.getSheetByName(FEEDBACK_SHEET_NAME);
+
   if (!sheet) {
-    sheet = spreadsheet.insertSheet('Feedback Data');
-    
-    const headers = [
-      'Timestamp', 'Source', 'Customer ID', 'Customer Name', 'Email',
-      'Feedback Text', 'Category', 'Tags', 'Sentiment Score', 'Sentiment Label',
-      'Priority', 'Status', 'Assigned To', 'Response', 'Response Date'
-    ];
-    
-    const headerRange = sheet.getRange(1, 1, 1, headers.length);
-    headerRange.setValues([headers]);
+    sheet = spreadsheet.insertSheet(FEEDBACK_SHEET_NAME);
+
+    const headerRange = sheet.getRange(1, 1, 1, HEADERS.length);
+    headerRange.setValues([HEADERS]);
     headerRange.setFontWeight('bold');
     headerRange.setBackground('#4285f4');
     headerRange.setFontColor('white');
-    
-    // Set column widths
-    sheet.setColumnWidth(1, 120); // Timestamp
-    sheet.setColumnWidth(2, 100); // Source
-    sheet.setColumnWidth(3, 100); // Customer ID
-    sheet.setColumnWidth(4, 150); // Customer Name
-    sheet.setColumnWidth(5, 200); // Email
-    sheet.setColumnWidth(6, 300); // Feedback Text
-    sheet.setColumnWidth(7, 120); // Category
-    sheet.setColumnWidth(8, 150); // Tags
-    sheet.setColumnWidth(9, 100); // Sentiment Score
-    sheet.setColumnWidth(10, 100); // Sentiment Label
-    sheet.setColumnWidth(11, 80);  // Priority
-    sheet.setColumnWidth(12, 100); // Status
-    sheet.setColumnWidth(13, 120); // Assigned To
-    sheet.setColumnWidth(14, 250); // Response
-    sheet.setColumnWidth(15, 120); // Response Date
+    sheet.setFrozenRows(1);
+    COLUMN_WIDTHS.forEach((width, index) => sheet.setColumnWidth(index + 1, width));
+
+    // Dropdowns keep Priority and Status values consistent for filters and reports.
+    const rows = sheet.getMaxRows() - 1;
+    sheet.getRange(2, HEADERS.indexOf('Priority') + 1, rows, 1).setDataValidation(
+      SpreadsheetApp.newDataValidation().requireValueInList(PRIORITIES, true).setAllowInvalid(true).build());
+    sheet.getRange(2, HEADERS.indexOf('Status') + 1, rows, 1).setDataValidation(
+      SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(true).build());
   }
-  
+
   return sheet;
 }
 
 /**
- * Adds new feedback entry
+ * The feedback sheet, or null when it does not exist yet. Reading never creates it.
+ */
+function getFeedbackSheetIfExists_() {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(FEEDBACK_SHEET_NAME);
+}
+
+/**
+ * Adds new feedback entry. Sentiment is scored before the row is written, so the row is complete
+ * in one write.
+ * @param {Object} feedbackData - { feedbackText, customerName, customerId, email, category, tags,
+ *   priority, status, source }
+ * @return {Object} { success, rowAdded, sentimentLabel } or { success: false, error }
  */
 function addFeedback(feedbackData) {
   try {
+    const input = feedbackData || {};
+    const text = cleanText_(input.feedbackText, 50000);
+    if (!text) return failure_('Please enter the feedback text.');
+    const email = cleanText_(input.email, 254);
+    if (email && !EMAIL_PATTERN.test(email)) return failure_('"' + email + '" is not a valid email address.');
+
+    const sentiment = performSentimentAnalysis(text);
+    const entry = {
+      timestamp: new Date(),
+      source: cleanText_(input.source, 100) || 'Manual',
+      customerId: cleanText_(input.customerId, 100),
+      customerName: cleanText_(input.customerName, 200),
+      email: email,
+      text: text,
+      category: cleanText_(input.category, 100),
+      tags: cleanTags_(input.tags),
+      score: sentiment.score,
+      label: sentiment.label,
+      priority: PRIORITIES.indexOf(input.priority) >= 0 ? input.priority : 'Medium',
+      status: STATUSES.indexOf(input.status) >= 0 ? input.status : 'New'
+    };
     const sheet = getOrCreateFeedbackSheet();
-    const lastRow = sheet.getLastRow();
-    
-    const timestamp = new Date();
-    const data = [
-      timestamp,
-      feedbackData.source || 'Manual',
-      feedbackData.customerId || '',
-      feedbackData.customerName || '',
-      feedbackData.email || '',
-      feedbackData.feedbackText,
-      feedbackData.category || '',
-      feedbackData.tags || '',
-      feedbackData.sentimentScore || '',
-      feedbackData.sentimentLabel || '',
-      feedbackData.priority || 'Medium',
-      feedbackData.status || 'New',
-      feedbackData.assignedTo || '',
-      feedbackData.response || '',
-      feedbackData.responseDate || ''
-    ];
-    
-    sheet.getRange(lastRow + 1, 1, 1, data.length).setValues([sanitizeRowValues_(data)]);
-    
-    // Auto-analyze sentiment if text is provided
-    if (feedbackData.feedbackText && !feedbackData.sentimentScore) {
-      analyzeFeedbackSentiment(lastRow + 1);
+    let columns;
+    try {
+      columns = getColumns_(sheet);
+    } catch (error) {
+      return failure_(error.message);
     }
-    
-    return { success: true, rowAdded: lastRow + 1 };
+    const firstRow = appendEntries_(sheet, columns, [entry]);
+    return { success: true, rowAdded: firstRow, sentimentLabel: sentiment.label };
   } catch (error) {
     console.error('Error adding feedback:', error);
-    return { success: false, error: error.toString() };
+    return failure_(error.message || String(error));
   }
 }
 
 /**
- * Imports feedback from Google Form responses
+ * Imports feedback from Google Form responses. Responses imported before are skipped, so the
+ * import can be repeated to pick up new responses.
+ * @param {string} formUrl - the form's edit URL, public link or ID
+ * @return {Object} { success, imported, skipped, alreadyImported, formTitle } or { success: false, error }
  */
 function importFromGoogleForm(formUrl) {
   try {
-    // Extract form ID from URL
-    const formIdMatch = formUrl.match(/forms\/d\/([a-zA-Z0-9-_]+)/);
-    if (!formIdMatch) {
-      return { success: false, error: 'Invalid Google Form URL' };
+    const address = String(formUrl || '').trim();
+    if (!address) return failure_('Enter the Google Form URL (the form editor address or its public link).');
+    const isUrl = /^https:\/\/docs\.google\.com\/forms\/d\//.test(address);
+    if (!isUrl && !/^[\w-]{25,}$/.test(address)) {
+      return failure_('That is not a Google Form URL. It should start with https://docs.google.com/forms/d/');
     }
-    
-    const formId = formIdMatch[1];
-    
+    let form;
     try {
-      const form = FormApp.openById(formId);
-      const responses = form.getResponses();
-      
-      if (responses.length === 0) {
-        return { success: false, error: 'No responses found in the form' };
-      }
-      
-      const items = form.getItems();
-      const sheet = getOrCreateFeedbackSheet();
-      let imported = 0;
-      
-      responses.forEach(response => {
-        const itemResponses = response.getItemResponses();
-        let feedbackText = '';
-        let customerName = '';
-        let email = '';
-        
-        // Map form responses to feedback data
-        itemResponses.forEach(itemResponse => {
-          const title = itemResponse.getItem().getTitle().toLowerCase();
-          const answer = itemResponse.getResponse();
-          
-          if (title.includes('feedback') || title.includes('comment') || title.includes('message')) {
-            feedbackText = answer;
-          } else if (title.includes('name')) {
-            customerName = answer;
-          } else if (title.includes('email')) {
-            email = answer;
-          }
-        });
-        
-        if (feedbackText) {
-          addFeedback({
-            source: 'Google Form',
-            customerName: customerName,
-            email: email,
-            feedbackText: feedbackText,
-            status: 'New'
-          });
-          imported++;
-        }
-      });
-      
-      return { success: true, imported: imported };
-    } catch (formError) {
-      return { success: false, error: 'Could not access form. Please check permissions and URL.' };
+      form = isUrl ? FormApp.openByUrl(address) : FormApp.openById(address);
+    } catch (error) {
+      return failure_('Could not open that form. Use the address of the form editor (it ends in /edit) and make sure ' +
+        'you have edit access to the form.');
     }
+
+    const properties = PropertiesService.getDocumentProperties();
+    const importKey = IMPORT_KEY_PREFIX + form.getId();
+    const lastImported = Number(properties.getProperty(importKey) || 0);
+    const allResponses = lastImported ? form.getResponses(new Date(lastImported)) : form.getResponses();
+    const responses = allResponses.filter(response => response.getTimestamp().getTime() > lastImported);
+    if (responses.length === 0) {
+      return lastImported
+        ? { success: true, imported: 0, skipped: 0, alreadyImported: true, formTitle: form.getTitle() }
+        : failure_('The form "' + form.getTitle() + '" has no responses yet.');
+    }
+
+    const entries = [];
+    let skipped = 0;
+    let newest = lastImported;
+    responses.forEach(response => {
+      newest = Math.max(newest, response.getTimestamp().getTime());
+      const fields = mapFormResponse_(response);
+      if (!fields.text) {
+        skipped++;
+        return;
+      }
+      const sentiment = performSentimentAnalysis(fields.text);
+      entries.push({
+        timestamp: response.getTimestamp(),
+        source: 'Google Form',
+        customerId: fields.customerId,
+        customerName: fields.customerName,
+        email: fields.email,
+        text: fields.text,
+        category: fields.category,
+        tags: '',
+        score: sentiment.score,
+        label: sentiment.label,
+        priority: 'Medium',
+        status: 'New'
+      });
+    });
+
+    if (entries.length > 0) {
+      const sheet = getOrCreateFeedbackSheet();
+      let columns;
+      try {
+        columns = getColumns_(sheet);
+      } catch (error) {
+        return failure_(error.message);
+      }
+      appendEntries_(sheet, columns, entries);
+    }
+    properties.setProperty(importKey, String(newest));
+    return { success: true, imported: entries.length, skipped: skipped, alreadyImported: false, formTitle: form.getTitle() };
   } catch (error) {
     console.error('Error importing from Google Form:', error);
-    return { success: false, error: error.toString() };
+    return failure_(error.message || String(error));
   }
 }
 
 /**
- * Scores every unscored feedback row with the lexicon scorer and writes the
- * results back in one batched write.
+ * Maps one form response to feedback fields by question title: email, customer/account/order ID,
+ * name, category/topic and feedback text (feedback, comment, message, suggestion, review...). When
+ * no question looks like feedback, the longest paragraph answer (or short answer of 3+ words) is used.
  */
-function analyzeFeedbackSentiment(rowNumber = null) {
+function mapFormResponse_(response) {
+  const fields = { text: '', customerName: '', email: '', customerId: '', category: '' };
+  const texts = [];
+  const names = [];
+  const freeText = [];
+  response.getItemResponses().forEach(itemResponse => {
+    const item = itemResponse.getItem();
+    const title = String(item.getTitle()).toLowerCase();
+    const raw = itemResponse.getResponse();
+    const answer = (Array.isArray(raw) ? raw.join(', ') : String(raw === null || raw === undefined ? '' : raw)).trim();
+    if (!answer) return;
+    if (/e-?mail/.test(title)) {
+      fields.email = fields.email || answer;
+    } else if (/customer id|account\s+(?:id|number)|order\s+(?:id|number)|client id/.test(title)) {
+      fields.customerId = fields.customerId || answer;
+    } else if (/\bname\b/.test(title)) {
+      names.push(answer);
+    } else if (/categor|topic/.test(title)) {
+      fields.category = fields.category || answer;
+    } else if (/feedback|comment|message|suggestion|review|opinion|complaint|describe|tell us|improve/.test(title)) {
+      texts.push(answer);
+    } else if (item.getType() === FormApp.ItemType.PARAGRAPH_TEXT ||
+        (item.getType() === FormApp.ItemType.TEXT && answer.split(/\s+/).length >= 3)) {
+      freeText.push(answer); // long free-text answers can hold feedback; short ones (ratings, codes) cannot
+    }
+  });
+  if (texts.length === 0 && freeText.length > 0) {
+    texts.push(freeText.sort((a, b) => b.length - a.length)[0]);
+  }
+  fields.text = texts.join('\n');
+  fields.customerName = names.join(' ');
+  if (!fields.email) {
+    try {
+      fields.email = response.getRespondentEmail() || '';
+    } catch (error) {
+      fields.email = '';
+    }
+  }
+  if (fields.email && !EMAIL_PATTERN.test(fields.email)) fields.email = '';
+  return fields;
+}
+
+/**
+ * Scores every unscored feedback row with the lexicon scorer. A row that already has a sentiment
+ * label is skipped (clear the label to score it again). Scores, labels and cell colours are written
+ * one column at a time, so columns the user moved or added are never overwritten.
+ * @param {number=} rowNumber - score only this sheet row
+ * @return {Object} { success, processed, counts, averageCoverage, method } or { success: false, error }
+ */
+function analyzeFeedbackSentiment(rowNumber) {
   try {
-    const sheet = getOrCreateFeedbackSheet();
-    const dataRange = sheet.getDataRange();
-    const values = dataRange.getValues();
+    return withDocumentLock_(() => {
+      const feedback = readFeedback_();
+      if (feedback.error) return failure_(feedback.error);
+      if (feedback.entries.length === 0) return failure_('No feedback found yet. Add feedback or import it from a Google Form first.');
 
-    if (values.length <= 1) {
-      return { success: false, error: 'No feedback data found' };
-    }
+      const sheet = feedback.sheet;
+      const columns = feedback.columns;
+      const count = feedback.rowCount;
+      const scoreRange = sheet.getRange(2, columns['Sentiment Score'] + 1, count, 1);
+      const labelRange = sheet.getRange(2, columns['Sentiment Label'] + 1, count, 1);
+      const textRange = sheet.getRange(2, columns['Feedback Text'] + 1, count, 1);
+      const scores = scoreRange.getValues();
+      const labels = labelRange.getValues();
+      // setBackgrounds overwrites every cell it covers, so start from the current colours and only
+      // change the rows analysed here.
+      const backgrounds = textRange.getBackgrounds();
+      const counts = { Positive: 0, Negative: 0, Neutral: 0, 'No Signal': 0 };
+      let coverageTotal = 0;
+      let processed = 0;
 
-    const headers = values[0];
-    const feedbackTextCol = headers.indexOf('Feedback Text');
-    const sentimentScoreCol = headers.indexOf('Sentiment Score');
-    const sentimentLabelCol = headers.indexOf('Sentiment Label');
+      feedback.entries.forEach(entry => {
+        if (rowNumber && entry.row !== Number(rowNumber)) return;
+        if (entry.label || !entry.text) return;
+        const sentiment = performSentimentAnalysis(entry.text);
+        const index = entry.row - 2;
+        scores[index][0] = sentiment.score;
+        labels[index][0] = sentiment.label;
+        backgrounds[index][0] = sentimentColour_(sentiment.label);
+        counts[sentiment.label] = (counts[sentiment.label] || 0) + 1;
+        coverageTotal += sentiment.coverage;
+        processed++;
+      });
 
-    if (feedbackTextCol < 0 || sentimentScoreCol < 0 || sentimentLabelCol < 0) {
-      return {
-        success: false,
-        error: 'The Feedback Data sheet is missing the Feedback Text, Sentiment Score or Sentiment Label column.'
-      };
-    }
-
-    let processed = 0;
-    const counts = { Positive: 0, Negative: 0, Neutral: 0, 'No Signal': 0 };
-    let coverageTotal = 0;
-
-    // Build the full blocks in memory and write them once, instead of three
-    // per-cell API calls (two setValue plus a setBackground) for every row.
-    const dataRowCount = values.length - 1;
-    const sentimentBlock = [];
-    // setBackgrounds overwrites every cell it covers, so start from the current
-    // colours and only change the rows actually analysed.
-    const textBackgrounds = sheet.getRange(2, feedbackTextCol + 1, dataRowCount, 1).getBackgrounds();
-
-    // Sentiment Score and Sentiment Label are adjacent columns, so one write covers both.
-    const sentimentStartCol = Math.min(sentimentScoreCol, sentimentLabelCol);
-    const scoreOffset = sentimentScoreCol - sentimentStartCol;
-    const labelOffset = sentimentLabelCol - sentimentStartCol;
-
-    for (let i = 1; i < values.length; i++) {
-      const existingPair = [values[i][sentimentStartCol], values[i][sentimentStartCol + 1]];
-
-      const feedbackText = values[i][feedbackTextCol];
-      const currentLabel = values[i][sentimentLabelCol];
-
-      // Skip if a specific row was requested and this isn't it, already
-      // labelled, or there is no text to read.
-      if ((rowNumber && i + 1 !== rowNumber) || currentLabel || !feedbackText) {
-        sentimentBlock.push(existingPair); // keeps this row's existing colour too
-        continue;
+      if (processed > 0) {
+        scoreRange.setValues(scores);
+        labelRange.setValues(labels);
+        textRange.setBackgrounds(backgrounds);
       }
 
-      const sentiment = performSentimentAnalysis(feedbackText);
-
-      const pair = existingPair.slice();
-      pair[scoreOffset] = sentiment.score;
-      pair[labelOffset] = sentiment.label;
-      sentimentBlock.push(pair);
-
-      textBackgrounds[i - 1][0] = sentimentColour_(sentiment.label);
-
-      if (counts[sentiment.label] === undefined) counts[sentiment.label] = 0;
-      counts[sentiment.label]++;
-      coverageTotal += sentiment.coverage;
-      processed++;
-    }
-
-    if (processed > 0) {
-      sheet.getRange(2, sentimentStartCol + 1, dataRowCount, 2).setValues(sentimentBlock);
-      sheet.getRange(2, feedbackTextCol + 1, dataRowCount, 1).setBackgrounds(textBackgrounds);
-    }
-
-    return {
-      success: true,
-      processed: processed,
-      counts: counts,
-      // Share of words the lexicon actually matched, averaged over the rows
-      // scored in this run. Computed, not estimated.
-      averageCoverage: processed > 0 ? Math.round((coverageTotal / processed) * 1000) / 1000 : 0,
-      method: sentimentMethodSummary_()
-    };
+      return {
+        success: true,
+        processed: processed,
+        counts: counts,
+        // Share of words the lexicon actually matched, averaged over the rows scored in this run.
+        averageCoverage: processed > 0 ? Math.round((coverageTotal / processed) * 1000) / 1000 : 0,
+        method: sentimentMethodSummary_()
+      };
+    });
   } catch (error) {
     console.error('Error analyzing sentiment:', error);
-    return { success: false, error: error.toString() };
+    return failure_(error.message || String(error));
   }
 }
+
 
 /**
  * Background colour used to shade a feedback cell by its label.
@@ -725,205 +795,222 @@ function explainFeedbackSentiment(text) {
 }
 
 /**
- * Gets feedback data with filtering
+ * Sidebar dashboard: summary of the feedback matching the filters and the newest 25 entries.
+ * @param {Object=} filters - { category, sentiment, status, startDate, endDate } (dates 'yyyy-MM-dd'
+ *   in the spreadsheet's time zone, both inclusive)
+ * @return {Object} { data, summary, total } (plain data; dates as text) or with error
  */
-function getFeedbackData(filters = {}) {
+function getFeedbackData(filters) {
   try {
-    const sheet = getOrCreateFeedbackSheet();
-    const dataRange = sheet.getDataRange();
-    const values = dataRange.getValues();
-    
-    if (values.length <= 1) {
-      return { data: [], summary: {} };
-    }
-    
-    const headers = values[0];
-    const data = values.slice(1).map(row => {
-      const entry = {};
-      headers.forEach((header, index) => {
-        entry[header] = row[index];
-      });
-      return entry;
-    });
-    
-    // Apply filters
-    let filteredData = data;
-    
-    if (filters.category) {
-      filteredData = filteredData.filter(entry => 
-        entry.Category && entry.Category.toLowerCase().includes(filters.category.toLowerCase())
-      );
-    }
-    
-    if (filters.sentiment) {
-      filteredData = filteredData.filter(entry => 
-        entry['Sentiment Label'] === filters.sentiment
-      );
-    }
-    
-    if (filters.status) {
-      filteredData = filteredData.filter(entry => 
-        entry.Status === filters.status
-      );
-    }
-    
-    if (filters.startDate) {
-      const startDate = new Date(filters.startDate);
-      filteredData = filteredData.filter(entry => 
-        new Date(entry.Timestamp) >= startDate
-      );
-    }
-    
-    if (filters.endDate) {
-      const endDate = new Date(filters.endDate);
-      filteredData = filteredData.filter(entry => 
-        new Date(entry.Timestamp) <= endDate
-      );
-    }
-    
-    // Calculate summary
-    const summary = {
-      total: filteredData.length,
-      positive: filteredData.filter(e => e['Sentiment Label'] === 'Positive').length,
-      negative: filteredData.filter(e => e['Sentiment Label'] === 'Negative').length,
-      neutral: filteredData.filter(e => e['Sentiment Label'] === 'Neutral').length,
-      // Rows the word list could not read at all. Kept separate from Neutral:
-      // "nothing matched" is not the same finding as "measured as balanced".
-      noSignal: filteredData.filter(e => e['Sentiment Label'] === 'No Signal').length,
-      unscored: filteredData.filter(e => !e['Sentiment Label']).length,
-      byCategory: {},
-      byStatus: {},
-      avgSentiment: 0
-    };
-    
-    // Group by category
-    filteredData.forEach(entry => {
-      const category = entry.Category || 'Uncategorized';
-      summary.byCategory[category] = (summary.byCategory[category] || 0) + 1;
-      
-      const status = entry.Status || 'Unknown';
-      summary.byStatus[status] = (summary.byStatus[status] || 0) + 1;
-    });
-    
-    // Calculate average sentiment
-    const sentimentScores = filteredData
-      .map(entry => parseFloat(entry['Sentiment Score']) || 0)
-      .filter(score => score !== 0);
-    
-    if (sentimentScores.length > 0) {
-      summary.avgSentiment = sentimentScores.reduce((sum, score) => sum + score, 0) / sentimentScores.length;
-    }
-    
-    return { data: filteredData, summary: summary };
+    const tz = userTimeZone_();
+    const feedback = readFeedback_();
+    if (feedback.error) return { data: [], summary: summarize_([]), total: 0, error: feedback.error };
+    const selected = filterEntries_(feedback.entries, filters || {}, tz);
+    if (selected.error) return { data: [], summary: summarize_([]), total: feedback.entries.length, error: selected.error };
+    const recent = sortNewestFirst_(selected.entries).slice(0, 25).map(entry => toClientEntry_(entry, tz));
+    return { data: recent, summary: summarize_(selected.entries), total: feedback.entries.length };
   } catch (error) {
     console.error('Error getting feedback data:', error);
-    return { data: [], summary: {}, error: error.toString() };
+    return { data: [], summary: summarize_([]), total: 0, error: error.message || String(error) };
   }
 }
 
 /**
- * Auto-categorizes feedback based on keywords
+ * Auto-categorizes feedback based on keywords. Rows that already have a category are kept.
+ * @return {Object} { success, categorized, byCategory } or { success: false, error }
  */
 function autoCategorizeFeedback() {
   try {
-    const sheet = getOrCreateFeedbackSheet();
-    const dataRange = sheet.getDataRange();
-    const values = dataRange.getValues();
-    
-    if (values.length <= 1) {
-      return { success: false, error: 'No feedback data found' };
-    }
-    
-    const headers = values[0];
-    const feedbackTextCol = headers.indexOf('Feedback Text');
-    const categoryCol = headers.indexOf('Category');
-    
-    const categories = {
-      'Product': ['product', 'feature', 'functionality', 'tool', 'software', 'app'],
-      'User Experience': ['ui', 'ux', 'interface', 'design', 'usability', 'navigation', 'layout'],
-      'Performance': ['slow', 'fast', 'performance', 'speed', 'loading', 'lag', 'quick'],
-      'Bug Report': ['bug', 'error', 'broken', 'issue', 'problem', 'not working', 'crash'],
-      'Feature Request': ['feature', 'add', 'want', 'need', 'suggestion', 'improve', 'enhancement'],
-      'Support': ['help', 'support', 'question', 'how to', 'tutorial', 'guide', 'documentation'],
-      'Billing': ['billing', 'payment', 'price', 'cost', 'subscription', 'refund', 'charge'],
-      'General': []
-    };
-    
-    let categorized = 0;
+    return withDocumentLock_(() => {
+      const feedback = readFeedback_();
+      if (feedback.error) return failure_(feedback.error);
+      if (feedback.entries.length === 0) return failure_('No feedback found yet. Add feedback or import it from a Google Form first.');
 
-    // One column-wide write instead of a setValue per row.
-    const categoryBlock = [];
-
-    for (let i = 1; i < values.length; i++) {
-      const feedbackText = values[i][feedbackTextCol];
-      const currentCategory = values[i][categoryCol];
-
-      // Skip if already categorized or no text
-      if (currentCategory || !feedbackText) {
-        categoryBlock.push([currentCategory === undefined ? '' : currentCategory]);
-        continue;
-      }
-
-      const text = String(feedbackText).toLowerCase();
-      let bestCategory = 'General';
-      let bestScore = 0;
-
-      Object.keys(categories).forEach(category => {
-        const keywords = categories[category];
-        const score = keywords.reduce((count, keyword) => {
-          return count + (text.includes(keyword) ? 1 : 0);
-        }, 0);
-
-        if (score > bestScore) {
-          bestScore = score;
-          bestCategory = category;
-        }
+      const categoryRange = feedback.sheet.getRange(2, feedback.columns.Category + 1, feedback.rowCount, 1);
+      const categories = categoryRange.getValues();
+      const byCategory = {};
+      let categorized = 0;
+      feedback.entries.forEach(entry => {
+        if (entry.category || !entry.text) return;
+        const category = categorizeText_(entry.text);
+        categories[entry.row - 2][0] = category;
+        byCategory[category] = (byCategory[category] || 0) + 1;
+        categorized++;
       });
-
-      categoryBlock.push([bestCategory]);
-      categorized++;
-    }
-
-    if (categorized > 0) {
-      sheet.getRange(2, categoryCol + 1, categoryBlock.length, 1).setValues(categoryBlock);
-    }
-
-    return { success: true, categorized: categorized };
+      if (categorized > 0) categoryRange.setValues(categories);
+      return { success: true, categorized: categorized, byCategory: byCategory };
+    });
   } catch (error) {
     console.error('Error auto-categorizing feedback:', error);
-    return { success: false, error: error.toString() };
+    return failure_(error.message || String(error));
   }
+}
+
+/** The category whose keywords (whole words or phrases) appear most often in the text. */
+function categorizeText_(text) {
+  const normalized = ' ' + String(text).toLowerCase().replace(/[’`]/g, '\'').replace(/[^a-z0-9']+/g, ' ') + ' ';
+  let bestCategory = DEFAULT_CATEGORY;
+  let bestScore = 0;
+  Object.keys(CATEGORY_KEYWORDS).forEach(category => {
+    const score = CATEGORY_KEYWORDS[category].filter(keyword => normalized.indexOf(' ' + keyword + ' ') >= 0).length;
+    if (score > bestScore) {
+      bestScore = score;
+      bestCategory = category;
+    }
+  });
+  return bestCategory;
+}
+
+/**
+ * Sidebar: sentiment scoring plus categorization, and how sentiment changed over the last 30 days
+ * compared with the 30 days before.
+ * @return {Object}
+ */
+function runCompleteAnalysis() {
+  const sentiment = analyzeFeedbackSentiment();
+  if (!sentiment.success) return sentiment;
+  const categories = autoCategorizeFeedback();
+  if (!categories.success) return categories;
+  const feedback = readFeedback_();
+  const summary = summarize_(feedback.entries);
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  const period = (from, to) => {
+    const entries = feedback.entries.filter(entry => entry.timestamp && entry.timestamp.getTime() > now - from * day &&
+      entry.timestamp.getTime() <= now - to * day);
+    return { count: entries.length, avgSentiment: averageSentiment_(entries) };
+  };
+  const recent = period(30, 0);
+  const previous = period(60, 30);
+  let direction = 'not enough data';
+  if (recent.count > 0 && previous.count > 0) {
+    const change = recent.avgSentiment - previous.avgSentiment;
+    direction = change >= 0.1 ? 'improving' : change <= -0.1 ? 'declining' : 'stable';
+  }
+  return {
+    success: true,
+    sentimentAnalyzed: sentiment.processed,
+    counts: sentiment.counts,
+    averageCoverage: sentiment.averageCoverage,
+    categorized: categories.categorized,
+    summary: summary,
+    topCategories: topEntries_(summary.byCategory, 3),
+    trend: { last30Days: recent, previous30Days: previous, direction: direction },
+    method: sentimentMethodSummary_()
+  };
 }
 
 /**
  * Generates feedback report
+ * @param {Object=} config - { type: 'summary'|'detailed'|'sentiment'|'categories', filters, createSheet }
+ * @return {Object} { success, report, sheetName } or { success: false, error }
  */
-function generateFeedbackReport(config = {}) {
+function generateFeedbackReport(config) {
   try {
-    const feedbackData = getFeedbackData(config.filters);
-    
-    if (feedbackData.error) {
-      return { success: false, error: feedbackData.error };
+    const options = config || {};
+    const type = Object.prototype.hasOwnProperty.call(REPORT_TITLES, options.type) ? options.type : 'summary';
+    const settings = readSettings_();
+    const feedback = readFeedback_();
+    if (feedback.error) return failure_(feedback.error);
+    const selected = filterEntries_(feedback.entries, options.filters || {}, userTimeZone_());
+    if (selected.error) return failure_(selected.error);
+    if (selected.entries.length === 0) {
+      return failure_(feedback.entries.length === 0
+        ? 'No feedback found yet. Add feedback or import it from a Google Form first.'
+        : 'No feedback matches the selected filters.');
     }
-    
+
+    const entries = selected.entries;
+    const summary = summarize_(entries);
     const report = {
+      type: type,
+      title: REPORT_TITLES[type],
       generatedAt: new Date().toISOString(),
-      filters: config.filters || {},
-      summary: feedbackData.summary,
-      insights: generateInsights(feedbackData.data, feedbackData.summary),
-      recommendations: generateRecommendations(feedbackData.summary)
+      generatedLabel: formatStamp_(new Date(), settings),
+      timeZoneLabel: settings.timezone + ' (' + settings.timezoneSource + ')',
+      periodLabel: describePeriod_(options.filters || {}, entries, settings.timezone),
+      filters: options.filters || {},
+      summary: summary,
+      insights: generateInsights(entries, summary),
+      recommendations: generateRecommendations(summary),
+      table: buildReportTable_(type, entries, settings)
     };
-    
-    // Create or update report sheet
-    if (config.createSheet) {
-      createReportSheet(report);
+
+    let sheetName = null;
+    if (options.createSheet) {
+      sheetName = createReportSheet_(report, settings);
     }
-    
-    return { success: true, report: report };
+
+    // The sidebar previews the first rows; the sheet has them all.
+    report.table.totalRows = report.table.rows.length;
+    report.table.rows = report.table.rows.slice(0, 10);
+    return { success: true, report: report, sheetName: sheetName };
   } catch (error) {
     console.error('Error generating report:', error);
-    return { success: false, error: error.toString() };
+    return failure_(error.message || String(error));
   }
+}
+
+/** The type-specific table of a report: { title, headers, rows }. */
+function buildReportTable_(type, entries, settings) {
+  const tz = settings.timezone;
+  if (type === 'detailed') {
+    return {
+      title: 'ALL FEEDBACK (NEWEST FIRST)',
+      headers: ['Date', 'Customer', 'Email', 'Category', 'Sentiment', 'Score', 'Priority', 'Status', 'Feedback'],
+      rows: sortNewestFirst_(entries).map(entry => [
+        entry.timestamp ? formatStamp_(entry.timestamp, settings) : '',
+        entry.customerName || 'Anonymous', entry.email, entry.category || 'Uncategorized', entry.label || 'Not scored yet',
+        entry.score === '' ? '' : entry.score, entry.priority, entry.status, entry.text
+      ])
+    };
+  }
+  if (type === 'sentiment') {
+    const dated = entries.filter(entry => entry.timestamp);
+    const times = dated.map(entry => entry.timestamp.getTime());
+    const weekly = times.length > 0 && Math.max.apply(null, times) - Math.min.apply(null, times) <= 120 * 24 * 60 * 60 * 1000;
+    const buckets = {};
+    dated.forEach(entry => {
+      const key = weekly ? weekStart_(entry.timestamp, tz) : Utilities.formatDate(entry.timestamp, tz, 'yyyy-MM');
+      if (!buckets[key]) buckets[key] = [];
+      buckets[key].push(entry);
+    });
+    return {
+      title: weekly ? 'SENTIMENT BY WEEK' : 'SENTIMENT BY MONTH',
+      headers: [weekly ? 'Week starting' : 'Month', 'Total', 'Positive', 'Negative', 'Neutral', 'No signal', 'Average sentiment'],
+      rows: Object.keys(buckets).sort().map(key => {
+        const bucket = summarize_(buckets[key]);
+        const label = weekly ? key : Utilities.formatDate(new Date(key + '-15T12:00:00Z'), 'UTC', 'MMMM yyyy');
+        return [label, bucket.total, bucket.positive, bucket.negative, bucket.neutral, bucket.noSignal, bucket.avgSentiment];
+      })
+    };
+  }
+  if (type === 'categories') {
+    const byCategory = {};
+    entries.forEach(entry => {
+      const category = entry.category || 'Uncategorized';
+      if (!byCategory[category]) byCategory[category] = [];
+      byCategory[category].push(entry);
+    });
+    return {
+      title: 'FEEDBACK BY CATEGORY',
+      headers: ['Category', 'Total', 'Share', 'Positive', 'Negative', 'Neutral', 'No signal', 'Average sentiment', 'Open items'],
+      rows: Object.keys(byCategory)
+        .sort((a, b) => byCategory[b].length - byCategory[a].length || a.localeCompare(b))
+        .map(category => {
+          const items = byCategory[category];
+          const stats = summarize_(items);
+          return [category, stats.total, Math.round((stats.total / entries.length) * 1000) / 10 + '%', stats.positive,
+            stats.negative, stats.neutral, stats.noSignal, stats.avgSentiment, stats.open];
+        })
+    };
+  }
+  const summary = summarize_(entries);
+  return {
+    title: 'FEEDBACK BY CATEGORY',
+    headers: ['Category', 'Count'],
+    rows: topEntries_(summary.byCategory, 50).map(item => [item.name, item.count])
+  };
 }
 
 /**
@@ -931,47 +1018,56 @@ function generateFeedbackReport(config = {}) {
  */
 function generateInsights(data, summary) {
   const insights = [];
-  
+  if (!summary || summary.total === 0) return insights;
+
   // Sentiment insights
-  if (summary.total > 0) {
-    const positiveRate = (summary.positive / summary.total * 100).toFixed(1);
-    const negativeRate = (summary.negative / summary.total * 100).toFixed(1);
-    
-    insights.push({
-      type: 'sentiment',
-      title: 'Overall Sentiment',
-      description: `${positiveRate}% positive, ${negativeRate}% negative feedback`,
-      value: positiveRate,
-      trend: summary.avgSentiment > 0 ? 'positive' : 'negative'
-    });
-  }
-  
+  const positiveRate = (summary.positive / summary.total * 100).toFixed(1);
+  const negativeRate = (summary.negative / summary.total * 100).toFixed(1);
+  const notes = [];
+  if (summary.noSignal) notes.push(summary.noSignal + ' with no sentiment signal found');
+  if (summary.unscored) notes.push(summary.unscored + ' not scored yet');
+  insights.push({
+    type: 'sentiment',
+    title: 'Overall Sentiment',
+    description: `${positiveRate}% positive, ${negativeRate}% negative feedback` + (notes.length ? ` (${notes.join(', ')})` : ''),
+    value: positiveRate,
+    trend: summary.avgSentiment > 0 ? 'positive' : summary.avgSentiment < 0 ? 'negative' : 'neutral'
+  });
+
   // Category insights
-  const topCategories = Object.entries(summary.byCategory)
-    .sort(([,a], [,b]) => b - a)
-    .slice(0, 3);
-  
+  const topCategories = topEntries_(summary.byCategory, 3);
   if (topCategories.length > 0) {
     insights.push({
       type: 'category',
       title: 'Top Feedback Categories',
-      description: topCategories.map(([cat, count]) => `${cat}: ${count}`).join(', '),
-      data: topCategories
+      description: topCategories.map(item => `${item.name}: ${item.count}`).join(', '),
+      data: topCategories.map(item => [item.name, item.count])
     });
   }
-  
+
   // Status insights
-  const pendingCount = summary.byStatus['New'] || 0;
-  if (pendingCount > 0) {
+  if (summary.open > 0) {
     insights.push({
       type: 'status',
-      title: 'Pending Feedback',
-      description: `${pendingCount} feedback items need attention`,
-      value: pendingCount,
-      priority: pendingCount > 10 ? 'high' : 'medium'
+      title: 'Open Feedback',
+      description: `${summary.open} feedback item(s) are New or In Progress`,
+      value: summary.open,
+      priority: summary.open > 10 ? 'high' : 'medium'
     });
   }
-  
+
+  const urgent = data.filter(entry => entry.label === 'Negative' && OPEN_STATUSES.indexOf(entry.status) >= 0 &&
+    (entry.priority === 'High' || entry.priority === 'Critical')).length;
+  if (urgent > 0) {
+    insights.push({
+      type: 'urgent',
+      title: 'Urgent Negative Feedback',
+      description: `${urgent} open negative item(s) have High or Critical priority`,
+      value: urgent,
+      priority: 'high'
+    });
+  }
+
   return insights;
 }
 
@@ -980,7 +1076,8 @@ function generateInsights(data, summary) {
  */
 function generateRecommendations(summary) {
   const recommendations = [];
-  
+  if (!summary || summary.total === 0) return recommendations;
+
   if (summary.negative > summary.positive) {
     recommendations.push({
       priority: 'high',
@@ -989,182 +1086,157 @@ function generateRecommendations(summary) {
       action: 'Review negative feedback and create action plan'
     });
   }
-  
-  const pendingCount = summary.byStatus['New'] || 0;
-  if (pendingCount > 5) {
+
+  const newCount = summary.byStatus['New'] || 0;
+  if (newCount > 5) {
     recommendations.push({
       priority: 'medium',
       title: 'Process Pending Feedback',
-      description: `${pendingCount} feedback items are waiting for review.`,
+      description: `${newCount} feedback items are waiting for review.`,
       action: 'Assign and categorize pending feedback'
     });
   }
-  
-  const topCategory = Object.entries(summary.byCategory)
-    .sort(([,a], [,b]) => b - a)[0];
-  
-  if (topCategory && topCategory[1] > summary.total * 0.3) {
+
+  if (summary.unscored > 0) {
     recommendations.push({
-      priority: 'medium',
-      title: `Focus on ${topCategory[0]}`,
-      description: `${topCategory[0]} represents ${((topCategory[1] / summary.total) * 100).toFixed(1)}% of feedback.`,
-      action: `Prioritize improvements in ${topCategory[0]} category`
+      priority: 'low',
+      title: 'Score Remaining Feedback',
+      description: `${summary.unscored} item(s) have no sentiment yet.`,
+      action: 'Run Analyze Sentiment'
     });
   }
-  
+
+  const topCategory = topEntries_(summary.byCategory, 1)[0];
+  if (topCategory && topCategory.count > summary.total * 0.3 && summary.total >= 3) {
+    recommendations.push({
+      priority: 'medium',
+      title: `Focus on ${topCategory.name}`,
+      description: `${topCategory.name} represents ${((topCategory.count / summary.total) * 100).toFixed(1)}% of feedback.`,
+      action: `Prioritize improvements in ${topCategory.name} category`
+    });
+  }
+
   return recommendations;
 }
 
 /**
- * Creates a report sheet with feedback analysis
+ * Creates a report sheet with feedback analysis. Every report gets a new sheet with a unique name.
+ * @return {string} the new sheet's name
  */
-function createReportSheet(report) {
+function createReportSheet_(report, settings) {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const sheetName = `Feedback Report ${timestamp}`;
-  
+  const baseName = 'Feedback Report ' + Utilities.formatDate(new Date(), settings.timezone, 'yyyy-MM-dd HH.mm');
+  let sheetName = baseName;
+  for (let n = 2; spreadsheet.getSheetByName(sheetName); n++) sheetName = baseName + ' (' + n + ')';
   const sheet = spreadsheet.insertSheet(sheetName);
-  
+
   let currentRow = 1;
-  
-  // Title
-  sheet.getRange(currentRow, 1).setValue('FEEDBACK ANALYSIS REPORT');
-  sheet.getRange(currentRow, 1).setFontSize(16).setFontWeight('bold');
-  currentRow += 2;
-  
-  // Summary
-  sheet.getRange(currentRow, 1).setValue('SUMMARY');
-  sheet.getRange(currentRow, 1).setFontWeight('bold').setBackground('#e8f0fe');
+  sheet.getRange(currentRow, 1).setValue('FEEDBACK ANALYSIS REPORT: ' + report.title.toUpperCase())
+    .setFontSize(16).setFontWeight('bold');
   currentRow++;
-  
-  const summaryData = [
-    ['Total Feedback', report.summary.total],
-    ['Positive', report.summary.positive],
-    ['Negative', report.summary.negative],
-    ['Neutral', report.summary.neutral],
-    ['Average Sentiment', report.summary.avgSentiment.toFixed(2)]
-  ];
-  
-  sheet.getRange(currentRow, 1, summaryData.length, 2).setValues(summaryData);
-  currentRow += summaryData.length + 2;
-  
-  // Categories
-  sheet.getRange(currentRow, 1).setValue('FEEDBACK BY CATEGORY');
-  sheet.getRange(currentRow, 1).setFontWeight('bold').setBackground('#e8f0fe');
-  currentRow++;
-  
-  const categoryData = Object.entries(report.summary.byCategory);
-  if (categoryData.length > 0) {
-    sheet.getRange(currentRow, 1, categoryData.length, 2).setValues(categoryData);
-    currentRow += categoryData.length + 2;
-  }
-  
-  // Insights
-  sheet.getRange(currentRow, 1).setValue('KEY INSIGHTS');
-  sheet.getRange(currentRow, 1).setFontWeight('bold').setBackground('#e8f0fe');
-  currentRow++;
-  
-  report.insights.forEach(insight => {
-    sheet.getRange(currentRow, 1).setValue(insight.title);
-    sheet.getRange(currentRow, 2).setValue(insight.description);
-    currentRow++;
+  sheet.getRange(currentRow, 1, 4, 2).setValues([
+    ['Generated', report.generatedLabel],
+    ['Time zone', report.timeZoneLabel],
+    ['Period', report.periodLabel],
+    ['Sentiment method', sentimentMethodSummary_()]
+  ].map(textRow_));
+  currentRow += 5;
+
+  const summary = report.summary;
+  currentRow = writeReportBlock_(sheet, currentRow, 'SUMMARY', null, [
+    ['Total Feedback', summary.total],
+    ['Positive', summary.positive],
+    ['Negative', summary.negative],
+    ['Neutral', summary.neutral],
+    ['No sentiment signal found', summary.noSignal],
+    ['Not scored yet', summary.unscored],
+    ['Average Sentiment', summary.avgSentiment],
+    ['Open (New or In Progress)', summary.open]
+  ]);
+  currentRow = writeReportBlock_(sheet, currentRow, report.table.title, report.table.headers, report.table.rows);
+  currentRow = writeReportBlock_(sheet, currentRow, 'KEY INSIGHTS', null,
+    report.insights.map(insight => [insight.title, insight.description]));
+  writeReportBlock_(sheet, currentRow, 'RECOMMENDATIONS', ['Priority', 'Recommendation', 'Details', 'Action'],
+    report.recommendations.map(rec => [rec.priority, rec.title, rec.description, rec.action]));
+
+  sheet.autoResizeColumns(1, Math.max(4, report.table.headers.length));
+  spreadsheet.setActiveSheet(sheet);
+  return sheetName;
+}
+
+/** Writes a titled block of rows in one call; text that looks like a formula stays text. */
+function writeReportBlock_(sheet, startRow, title, headers, rows) {
+  sheet.getRange(startRow, 1).setValue(title).setFontWeight('bold').setBackground('#e8f0fe');
+  const row = startRow + 1;
+  const body = (headers ? [headers] : []).concat(rows.length ? rows : [['None']]);
+  const width = Math.max.apply(null, body.map(cells => cells.length));
+  const grid = body.map(cells => {
+    const padded = cells.slice();
+    while (padded.length < width) padded.push('');
+    return textRow_(padded);
   });
-  
-  currentRow += 2;
-  
-  // Recommendations
-  sheet.getRange(currentRow, 1).setValue('RECOMMENDATIONS');
-  sheet.getRange(currentRow, 1).setFontWeight('bold').setBackground('#e8f0fe');
-  currentRow++;
-  
-  report.recommendations.forEach(rec => {
-    sheet.getRange(currentRow, 1).setValue(rec.title);
-    sheet.getRange(currentRow, 2).setValue(rec.description);
-    sheet.getRange(currentRow, 3).setValue(rec.action);
-    currentRow++;
-  });
-  
-  // Format the sheet
-  sheet.autoResizeColumns(1, 3);
+  sheet.getRange(row, 1, grid.length, width).setValues(grid);
+  if (headers) sheet.getRange(row, 1, 1, width).setFontWeight('bold');
+  return row + grid.length + 1;
 }
 
 /**
  * Updates feedback status
+ * @param {number} rowNumber - sheet row of the feedback (2 or more)
+ * @param {string} status - New | In Progress | Resolved | Closed
+ * @param {string=} assignedTo
+ * @param {string=} response - stored with today's date as Response Date
+ * @return {Object} { success } or { success: false, error }
  */
-function updateFeedbackStatus(rowNumber, status, assignedTo = '', response = '') {
+function updateFeedbackStatus(rowNumber, status, assignedTo, response) {
   try {
-    const sheet = getOrCreateFeedbackSheet();
-    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-    
-    const statusCol = headers.indexOf('Status') + 1;
-    const assignedCol = headers.indexOf('Assigned To') + 1;
-    const responseCol = headers.indexOf('Response') + 1;
-    const responseDateCol = headers.indexOf('Response Date') + 1;
-    
-    sheet.getRange(rowNumber, statusCol).setValue(status);
-    
-    if (assignedTo) {
-      sheet.getRange(rowNumber, assignedCol).setValue(assignedTo);
-    }
-    
-    if (response) {
-      sheet.getRange(rowNumber, responseCol).setValue(response);
-      sheet.getRange(rowNumber, responseDateCol).setValue(new Date());
-    }
-    
-    return { success: true };
+    if (STATUSES.indexOf(status) === -1) return failure_('Status must be one of: ' + STATUSES.join(', ') + '.');
+    return withDocumentLock_(() => {
+      const feedback = readFeedback_();
+      if (feedback.error) return failure_(feedback.error);
+      const row = Number(rowNumber);
+      const entry = feedback.entries.filter(item => item.row === row)[0];
+      if (!entry) return failure_('Feedback row ' + rowNumber + ' was not found. Refresh the dashboard and try again.');
+
+      const sheet = feedback.sheet;
+      const columns = feedback.columns;
+      sheet.getRange(row, columns.Status + 1).setValue(status);
+      if (assignedTo && columns['Assigned To'] !== undefined) {
+        sheet.getRange(row, columns['Assigned To'] + 1).setValue(sanitizeCellValue_(cleanText_(assignedTo, 200)));
+      }
+      if (response && columns.Response !== undefined) {
+        sheet.getRange(row, columns.Response + 1).setValue(sanitizeCellValue_(cleanText_(response, 50000)));
+        if (columns['Response Date'] !== undefined) sheet.getRange(row, columns['Response Date'] + 1).setValue(new Date());
+      }
+      return { success: true, row: row, status: status };
+    });
   } catch (error) {
     console.error('Error updating feedback status:', error);
-    return { success: false, error: error.toString() };
+    return failure_(error.message || String(error));
   }
 }
 
 /**
  * Gets feedback categories and tags
+ * @return {Object} { categories, tags, sources, statuses, priorities }
  */
 function getFeedbackMetadata() {
   try {
-    const sheet = getOrCreateFeedbackSheet();
-    const dataRange = sheet.getDataRange();
-    const values = dataRange.getValues();
-    
-    if (values.length <= 1) {
-      return { categories: [], tags: [], sources: [] };
-    }
-    
-    const headers = values[0];
-    const categoryCol = headers.indexOf('Category');
-    const tagsCol = headers.indexOf('Tags');
-    const sourceCol = headers.indexOf('Source');
-    
-    const categories = new Set();
-    const tags = new Set();
-    const sources = new Set();
-    
-    for (let i = 1; i < values.length; i++) {
-      if (values[i][categoryCol]) {
-        categories.add(values[i][categoryCol]);
-      }
-      
-      if (values[i][tagsCol]) {
-        values[i][tagsCol].split(',').forEach(tag => {
-          tags.add(tag.trim());
-        });
-      }
-      
-      if (values[i][sourceCol]) {
-        sources.add(values[i][sourceCol]);
-      }
-    }
-    
-    return {
-      categories: Array.from(categories),
-      tags: Array.from(tags),
-      sources: Array.from(sources)
-    };
+    const feedback = readFeedback_();
+    const categories = Object.keys(CATEGORY_KEYWORDS).concat([DEFAULT_CATEGORY]);
+    const tags = [];
+    const sources = [];
+    (feedback.entries || []).forEach(entry => {
+      if (entry.category && categories.indexOf(entry.category) === -1) categories.push(entry.category);
+      String(entry.tags).split(',').map(tag => tag.trim()).forEach(tag => {
+        if (tag && tags.indexOf(tag) === -1) tags.push(tag);
+      });
+      if (entry.source && sources.indexOf(entry.source) === -1) sources.push(entry.source);
+    });
+    return { categories: categories, tags: tags.sort(), sources: sources, statuses: STATUSES, priorities: PRIORITIES };
   } catch (error) {
     console.error('Error getting feedback metadata:', error);
-    return { categories: [], tags: [], sources: [] };
+    return { categories: [], tags: [], sources: [], statuses: STATUSES, priorities: PRIORITIES };
   }
 }
 
@@ -1173,17 +1245,16 @@ function getFeedbackMetadata() {
  */
 function importFromForm() {
   const ui = SpreadsheetApp.getUi();
-  const response = ui.prompt('Import from Google Form', 
-    'Enter the Google Form URL:', ui.ButtonSet.OK_CANCEL);
-  
+  const response = ui.prompt('Import from Google Form',
+    'Enter the Google Form URL (the form editor address, ending in /edit):', ui.ButtonSet.OK_CANCEL);
+
   if (response.getSelectedButton() === ui.Button.OK) {
-    const formUrl = response.getResponseText();
-    const result = importFromGoogleForm(formUrl);
-    
+    const result = importFromGoogleForm(response.getResponseText());
+
     if (result.success) {
-      ui.alert('Success', `Imported ${result.imported} feedback entries.`, ui.ButtonSet.OK);
+      ui.alert('Import finished', describeImport_(result), ui.ButtonSet.OK);
     } else {
-      ui.alert('Error', result.error, ui.ButtonSet.OK);
+      ui.alert('Import failed', result.error, ui.ButtonSet.OK);
     }
   }
 }
@@ -1191,22 +1262,25 @@ function importFromForm() {
 function analyzeSentiment() {
   const result = analyzeFeedbackSentiment();
   const ui = SpreadsheetApp.getUi();
-  
+
   if (result.success) {
-    ui.alert('Success', `Analyzed sentiment for ${result.processed} feedback entries.`, ui.ButtonSet.OK);
+    ui.alert('Sentiment analysis', result.processed > 0
+      ? `Scored sentiment for ${result.processed} feedback entries.`
+      : 'Every feedback entry already has a sentiment. Clear a Sentiment Label cell to score that row again.', ui.ButtonSet.OK);
   } else {
-    ui.alert('Error', result.error, ui.ButtonSet.OK);
+    ui.alert('Sentiment analysis', result.error, ui.ButtonSet.OK);
   }
 }
 
 function generateReport() {
-  const result = generateFeedbackReport({ createSheet: true });
+  const result = generateFeedbackReport({ type: 'summary', createSheet: true });
   const ui = SpreadsheetApp.getUi();
-  
+
   if (result.success) {
-    ui.alert('Success', 'Feedback report generated successfully.', ui.ButtonSet.OK);
+    ui.alert('Report created', `The summary report is in the sheet "${result.sheetName}". ` +
+      'Open the Feedback Manager for detailed, sentiment-trend and category reports.', ui.ButtonSet.OK);
   } else {
-    ui.alert('Error', result.error, ui.ButtonSet.OK);
+    ui.alert('Report', result.error, ui.ButtonSet.OK);
   }
 }
 
@@ -1341,14 +1415,28 @@ function saveFeedbackFlowSettings(settings) {
     const input = settings || {};
     const properties = PropertiesService.getDocumentProperties();
 
+    // An empty value, or the spreadsheet's own zone, removes the override so the add-on keeps
+    // following the spreadsheet's time zone setting.
     const timezone = String(input.timezone || '').trim();
-    if (timezone) {
-      try {
-        Utilities.formatDate(new Date(), timezone, 'yyyy');
-      } catch (zoneError) {
-        return { success: false, error: 'Google Sheets does not recognise the time zone "' + timezone + '". Use a name such as Europe/Paris or America/Bogota.' };
+    if (input.timezone !== undefined) {
+      if (!timezone || timezone === SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone()) {
+        properties.deleteProperty(PROP_TIMEZONE);
+      } else {
+        // Apps Script may treat an unknown zone name as GMT without complaining, so the name must
+        // at least have the Area/City shape; the sidebar then shows an example stamp to check.
+        let recognised = /^(UTC|GMT|Etc\/[A-Za-z0-9+\-]+|[A-Za-z_]+(\/[A-Za-z0-9_+\-]+){1,2})$/.test(timezone);
+        if (recognised) {
+          try {
+            Utilities.formatDate(new Date(), timezone, 'yyyy');
+          } catch (zoneError) {
+            recognised = false;
+          }
+        }
+        if (!recognised) {
+          return { success: false, error: 'Google Sheets does not recognise the time zone "' + timezone + '". Use a name such as Europe/Paris or America/Bogota.' };
+        }
+        properties.setProperty(PROP_TIMEZONE, timezone);
       }
-      properties.setProperty(PROP_TIMEZONE, timezone);
     }
 
     const dateFormat = String(input.dateFormat || '').trim();
@@ -1428,8 +1516,8 @@ function analyzeFeedbackThemes(options) {
   try {
     const opts = options || {};
     const settings = readSettings_();
-    const sheet = getOrCreateFeedbackSheet();
-    const values = sheet.getDataRange().getValues();
+    const sheet = getFeedbackSheetIfExists_();
+    const values = sheet ? sheet.getDataRange().getValues() : [];
 
     if (values.length <= 1) {
       return { success: false, error: 'No feedback rows found in "' + FEEDBACK_SHEET_NAME + '".' };
@@ -1636,7 +1724,7 @@ function writeThemesSheet_(themes, meta) {
     });
   }
 
-  sheet.getRange(1, 1, block.length, columns).setValues(block);
+  sheet.getRange(1, 1, block.length, columns).setValues(block.map(textRow_));
   sheet.getRange(1, 1, 1, columns).setFontWeight('bold');
   sheet.getRange(headerRowIndex, 1, 1, columns).setFontWeight('bold');
   sheet.getRange(headerRowIndex, 1, 1, columns).setBackground('#e8f0fe');
@@ -1657,8 +1745,8 @@ function writeThemesSheet_(themes, meta) {
  */
 function getFeedbackColumnOptions() {
   try {
-    const sheet = getOrCreateFeedbackSheet();
-    const lastColumn = sheet.getLastColumn();
+    const sheet = getFeedbackSheetIfExists_();
+    const lastColumn = sheet ? sheet.getLastColumn() : 0;
     if (lastColumn < 1) {
       return { success: false, error: 'The "' + FEEDBACK_SHEET_NAME + '" sheet has no header row yet.' };
     }
@@ -1690,13 +1778,13 @@ function computeNpsReport(config) {
     }
 
     const settings = readSettings_();
-    const sheet = getOrCreateFeedbackSheet();
-    const values = sheet.getDataRange().getValues();
+    const sheet = getFeedbackSheetIfExists_();
+    const values = sheet ? sheet.getDataRange().getValues() : [];
     if (values.length <= 1) {
       return { success: false, error: 'No feedback rows found in "' + FEEDBACK_SHEET_NAME + '".' };
     }
 
-    const headers = values[0];
+    const headers = values[0].map(function (header) { return String(header == null ? '' : header).trim(); });
     const column = headers.indexOf(columnName);
     if (column < 0) {
       return { success: false, error: 'There is no column named "' + columnName + '" in "' + FEEDBACK_SHEET_NAME + '".' };
@@ -1857,7 +1945,7 @@ function writeNpsSheet_(report, settings) {
     pad(['Observed range', report.observedRange.lowest + ' to ' + report.observedRange.highest])
   ];
 
-  sheet.getRange(1, 1, block.length, columns).setValues(block);
+  sheet.getRange(1, 1, block.length, columns).setValues(block.map(textRow_));
   sheet.getRange(1, 1, 1, columns).setFontWeight('bold');
   sheet.getRange(8, 1, 1, columns).setFontWeight('bold');
   sheet.getRange(8, 1, 1, columns).setBackground('#e8f0fe');
@@ -1952,11 +2040,22 @@ function sanitizeCellValue_(value) {
 }
 
 /**
- * sanitizeCellValue_ across one row.
+ * Text that must stay text in a generated sheet: a date such as "2026-11-02", a time stamp, a
+ * month name or a percentage would otherwise be converted to a date or number by Sheets and shown
+ * in the spreadsheet's format instead of the one chosen. A leading apostrophe stores the value as
+ * literal text (and also neutralises anything that looks like a formula).
  */
-function sanitizeRowValues_(row) {
-  return (row || []).map(sanitizeCellValue_);
+function textCell_(value) {
+  return typeof value === 'string' && value !== '' ? "'" + value : value;
 }
+
+/**
+ * textCell_ across one row.
+ */
+function textRow_(row) {
+  return (row || []).map(textCell_);
+}
+
 
 
 /**
@@ -1992,4 +2091,275 @@ function userTimeZone_() {
  */
 function onInstall(e) {
   onOpen(e);
+}
+
+/* ===========================================================================
+ * Feedback sheet reading and writing helpers
+ * =========================================================================== */
+
+/**
+ * Reads the feedback sheet into entries ({ row, timestamp, text, label, ... }). Does not create the
+ * sheet: when it is missing, entries is empty.
+ * @return {{sheet: ?Sheet, columns: Object, entries: Object[], rowCount: number, error: ?string}}
+ */
+function readFeedback_() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(FEEDBACK_SHEET_NAME);
+  if (!sheet) return { sheet: null, columns: {}, entries: [], rowCount: 0, error: null };
+  let columns;
+  try {
+    columns = getColumns_(sheet);
+  } catch (error) {
+    return { sheet: sheet, columns: {}, entries: [], rowCount: 0, error: error.message };
+  }
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { sheet: sheet, columns: columns, entries: [], rowCount: 0, error: null };
+  const values = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+  const read = (row, header) => (columns[header] === undefined ? '' : row[columns[header]]);
+  const text = (row, header) => String(read(row, header)).trim();
+  const entries = [];
+  values.forEach((row, index) => {
+    if (row.every(value => value === '' || value === null)) return;
+    const timestamp = read(row, 'Timestamp');
+    const score = read(row, 'Sentiment Score');
+    entries.push({
+      row: index + 2,
+      timestamp: isDate_(timestamp) ? timestamp : null,
+      source: text(row, 'Source'),
+      customerId: text(row, 'Customer ID'),
+      customerName: text(row, 'Customer Name'),
+      email: text(row, 'Email'),
+      text: text(row, 'Feedback Text'),
+      category: text(row, 'Category'),
+      tags: text(row, 'Tags'),
+      score: score === '' || score === null || isNaN(Number(score)) ? '' : Number(score),
+      label: text(row, 'Sentiment Label'),
+      priority: text(row, 'Priority'),
+      status: text(row, 'Status'),
+      assignedTo: text(row, 'Assigned To')
+    });
+  });
+  return { sheet: sheet, columns: columns, entries: entries, rowCount: lastRow - 1, error: null };
+}
+
+/** Column index (0-based) of every header; throws a readable error when a required one is missing. */
+function getColumns_(sheet) {
+  const lastColumn = Math.max(1, sheet.getLastColumn());
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(header => String(header).trim());
+  const columns = {};
+  headers.forEach((header, index) => {
+    if (header && columns[header] === undefined) columns[header] = index;
+  });
+  const required = ['Timestamp', 'Feedback Text', 'Category', 'Sentiment Score', 'Sentiment Label', 'Status'];
+  const missing = required.filter(header => columns[header] === undefined);
+  if (missing.length > 0) {
+    throw new Error('The "' + FEEDBACK_SHEET_NAME + '" sheet is missing the column(s) ' + missing.join(', ') +
+      '. Restore the header row (row 1) or rename the sheet so FeedbackFlow can create a new one.');
+  }
+  return columns;
+}
+
+/** Appends entries below the last row (under a lock) and colours the text by sentiment. */
+function appendEntries_(sheet, columns, entries) {
+  const width = sheet.getLastColumn();
+  const rows = entries.map(entry => {
+    const row = new Array(width).fill('');
+    const set = (header, value) => {
+      if (columns[header] !== undefined) row[columns[header]] = sanitizeCellValue_(value);
+    };
+    set('Timestamp', entry.timestamp);
+    set('Source', entry.source);
+    set('Customer ID', entry.customerId);
+    set('Customer Name', entry.customerName);
+    set('Email', entry.email);
+    set('Feedback Text', entry.text);
+    set('Category', entry.category);
+    set('Tags', entry.tags);
+    set('Sentiment Score', entry.score);
+    set('Sentiment Label', entry.label);
+    set('Priority', entry.priority);
+    set('Status', entry.status);
+    return row;
+  });
+  return withDocumentLock_(() => {
+    const firstRow = sheet.getLastRow() + 1;
+    sheet.getRange(firstRow, 1, rows.length, width).setValues(rows);
+    sheet.getRange(firstRow, columns['Feedback Text'] + 1, rows.length, 1)
+      .setBackgrounds(entries.map(entry => [sentimentColour_(entry.label)]));
+    return firstRow;
+  });
+}
+
+/** Runs callback while holding the document lock, so simultaneous runs do not overwrite each other. */
+function withDocumentLock_(callback) {
+  const lock = LockService.getDocumentLock();
+  if (!lock) return callback();
+  lock.waitLock(30000);
+  try {
+    return callback();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Entries matching the dashboard/report filters, or { error } for invalid dates. */
+function filterEntries_(entries, filters, tz) {
+  const start = filters.startDate ? parseDay_(filters.startDate, tz, false) : null;
+  const end = filters.endDate ? parseDay_(filters.endDate, tz, true) : null;
+  if (filters.startDate && !start) return { error: 'The start date is not valid.' };
+  if (filters.endDate && !end) return { error: 'The end date is not valid.' };
+  if (start && end && start.getTime() > end.getTime()) return { error: 'The start date is after the end date.' };
+  const category = String(filters.category || '').toLowerCase();
+  return {
+    entries: entries.filter(entry => {
+      if (category && entry.category.toLowerCase() !== category) return false;
+      if (filters.sentiment && entry.label !== filters.sentiment) return false;
+      if (filters.status && entry.status !== filters.status) return false;
+      if ((start || end) && !entry.timestamp) return false;
+      if (start && entry.timestamp.getTime() < start.getTime()) return false;
+      if (end && entry.timestamp.getTime() > end.getTime()) return false;
+      return true;
+    })
+  };
+}
+
+/** Start (00:00:00) or end (23:59:59.999) of a 'yyyy-MM-dd' day in the time zone; null if invalid. */
+function parseDay_(text, tz, endOfDay) {
+  const value = String(text).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  try {
+    const date = Utilities.parseDate(value + (endOfDay ? ' 23:59:59' : ' 00:00:00'), tz, 'yyyy-MM-dd HH:mm:ss');
+    return endOfDay ? new Date(date.getTime() + 999) : date;
+  } catch (error) {
+    return null;
+  }
+}
+
+function summarize_(entries) {
+  const summary = {
+    total: entries.length,
+    positive: 0,
+    negative: 0,
+    neutral: 0,
+    // Rows the word list could not read at all. Kept apart from Neutral: "nothing matched" is not
+    // the same finding as "measured as balanced".
+    noSignal: 0,
+    unscored: 0,
+    open: 0,
+    byCategory: {},
+    byStatus: {},
+    byPriority: {},
+    avgSentiment: averageSentiment_(entries)
+  };
+  entries.forEach(entry => {
+    if (entry.label === 'Positive') summary.positive++;
+    else if (entry.label === 'Negative') summary.negative++;
+    else if (entry.label === 'Neutral') summary.neutral++;
+    else if (entry.label === 'No Signal') summary.noSignal++;
+    else summary.unscored++;
+    const category = entry.category || 'Uncategorized';
+    summary.byCategory[category] = (summary.byCategory[category] || 0) + 1;
+    const status = entry.status || 'Unknown';
+    summary.byStatus[status] = (summary.byStatus[status] || 0) + 1;
+    const priority = entry.priority || 'Unknown';
+    summary.byPriority[priority] = (summary.byPriority[priority] || 0) + 1;
+    if (OPEN_STATUSES.indexOf(entry.status) >= 0) summary.open++;
+  });
+  return summary;
+}
+
+/** Average score of the rows that have one (neutral scores near 0 included), 2 decimals. */
+function averageSentiment_(entries) {
+  const scores = entries.filter(entry => entry.label && entry.score !== '').map(entry => entry.score);
+  if (scores.length === 0) return 0;
+  return Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 100) / 100;
+}
+
+function topEntries_(counts, limit) {
+  return Object.keys(counts)
+    .map(name => ({ name: name, count: counts[name] }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, limit);
+}
+
+function sortNewestFirst_(entries) {
+  return entries.slice().sort((a, b) => {
+    const timeA = a.timestamp ? a.timestamp.getTime() : 0;
+    const timeB = b.timestamp ? b.timestamp.getTime() : 0;
+    return timeB - timeA || b.row - a.row;
+  });
+}
+
+/** Plain entry for the sidebar (no Date objects). */
+function toClientEntry_(entry, tz) {
+  return {
+    row: entry.row,
+    dateLabel: entry.timestamp ? Utilities.formatDate(entry.timestamp, tz, 'MMM d, yyyy') : '',
+    timestamp: entry.timestamp ? entry.timestamp.toISOString() : '',
+    source: entry.source,
+    customerName: entry.customerName,
+    email: entry.email,
+    text: entry.text,
+    category: entry.category,
+    tags: entry.tags,
+    score: entry.score,
+    label: entry.label,
+    priority: entry.priority,
+    status: entry.status,
+    assignedTo: entry.assignedTo
+  };
+}
+
+/** Monday of the timestamp's week, as 'yyyy-MM-dd' in the time zone. */
+function weekStart_(date, tz) {
+  const parts = Utilities.formatDate(date, tz, 'yyyy-MM-dd').split('-').map(Number);
+  const weekday = Number(Utilities.formatDate(date, tz, 'u'));
+  const monday = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] - (weekday - 1), 12));
+  return Utilities.formatDate(monday, 'UTC', 'yyyy-MM-dd');
+}
+
+function describePeriod_(filters, entries, tz) {
+  const parts = [];
+  if (filters.startDate || filters.endDate) {
+    parts.push((filters.startDate || 'the first feedback') + ' to ' + (filters.endDate || 'today'));
+  } else {
+    const times = entries.filter(entry => entry.timestamp).map(entry => entry.timestamp.getTime());
+    if (times.length === 0) {
+      parts.push('All feedback');
+    } else {
+      const format = time => Utilities.formatDate(new Date(time), tz, 'yyyy-MM-dd');
+      parts.push('All feedback (' + format(Math.min.apply(null, times)) + ' to ' + format(Math.max.apply(null, times)) + ')');
+    }
+  }
+  ['category', 'sentiment', 'status'].forEach(key => {
+    if (filters[key]) parts.push(key + ': ' + filters[key]);
+  });
+  return parts.join('; ');
+}
+
+function describeImport_(result) {
+  if (result.alreadyImported) return 'There are no new responses in "' + result.formTitle + '" since the last import.';
+  let message = 'Imported ' + result.imported + ' feedback entries from "' + result.formTitle + '".';
+  if (result.skipped > 0) message += ' ' + result.skipped + ' response(s) had no feedback text and were skipped.';
+  return message;
+}
+
+function cleanText_(value, maxLength) {
+  return String(value === null || value === undefined ? '' : value).trim().slice(0, maxLength);
+}
+
+function cleanTags_(value) {
+  return String(value === null || value === undefined ? '' : value)
+    .split(',')
+    .map(tag => tag.trim())
+    .filter(tag => tag)
+    .join(', ')
+    .slice(0, 500);
+}
+
+function isDate_(value) {
+  return Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value.getTime());
+}
+
+function failure_(message) {
+  return { success: false, error: message };
 }

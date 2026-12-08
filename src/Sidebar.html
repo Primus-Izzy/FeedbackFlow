@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>FeedbackFlow - Feedback Manager</title>
-    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <style>
         * {
@@ -375,6 +375,20 @@
             gap: 8px;
         }
 
+        /* Grid items default to min-width: auto, and a date input would push the page wider
+           than the 300 px sidebar. */
+        .date-range > *,
+        .filter-row > * {
+            min-width: 0;
+        }
+
+        .date-range .form-input {
+            min-width: 0;
+            padding-left: 6px;
+            padding-right: 6px;
+            font-size: 12px;
+        }
+
         .sentiment-no-signal {
             background-color: #f1f3f4;
             color: #5f6368;
@@ -489,6 +503,54 @@
             margin: 4px 0;
         }
 
+        .status-select {
+            font-size: 11px;
+            padding: 2px 4px;
+            border: 1px solid #dadce0;
+            border-radius: 4px;
+            background: #fff;
+            color: #3c4043;
+        }
+
+        .feedback-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 8px;
+            font-size: 11px;
+            color: #5f6368;
+        }
+
+        .result-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin-top: 8px;
+        }
+
+        .table-scroll {
+            overflow-x: auto;
+        }
+
+        .result-table th,
+        .result-table td {
+            border-bottom: 1px solid #e8eaed;
+            padding: 4px 6px;
+            text-align: left;
+            vertical-align: top;
+            white-space: nowrap;
+        }
+
+        .result-table th {
+            color: #5f6368;
+            font-weight: 500;
+        }
+
+        .muted {
+            font-size: 12px;
+            color: #5f6368;
+        }
+
         .warn {
             background-color: #fef7e0;
             color: #8a5300;
@@ -539,6 +601,7 @@
                         <div class="stat-label">No sentiment signal found</div>
                     </div>
                 </div>
+                <p class="muted" id="stats-detail" style="margin-bottom: 12px;"></p>
             </div>
 
             <div class="method-note">
@@ -576,19 +639,34 @@
                         </select>
                     </div>
                 </div>
+                <div class="filter-row">
+                    <div>
+                        <select class="form-select" id="filter-status" aria-label="Filter by status">
+                            <option value="">All Statuses</option>
+                            <option value="New">New</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Resolved">Resolved</option>
+                            <option value="Closed">Closed</option>
+                        </select>
+                    </div>
+                    <div></div>
+                </div>
                 <div class="date-range">
                     <input type="date" class="form-input" id="filter-start-date" aria-label="Filter start date">
                     <input type="date" class="form-input" id="filter-end-date" aria-label="Filter end date">
                 </div>
-                <div style="margin-top: 8px;">
+                <div class="filter-row" style="margin-top: 8px;">
                     <button class="btn btn-primary" onclick="applyFilters()" style="width: 100%;">
                         Apply Filters
+                    </button>
+                    <button class="btn btn-secondary" onclick="clearFilters()" style="width: 100%;">
+                        Clear
                     </button>
                 </div>
             </div>
 
             <div id="recent-feedback">
-                <h3 style="margin-bottom: 12px; font-size: 14px;">Recent Feedback</h3>
+                <h3 style="margin-bottom: 12px; font-size: 14px;">Newest Feedback</h3>
                 <div id="feedback-list"></div>
             </div>
         </div>
@@ -601,7 +679,7 @@
                     Manual Entry
                 </div>
                 <div class="quick-action" onclick="showFormImport()">
-                    <i class="material-icons" style="font-size: 24px;">forms</i><br>
+                    <i class="material-icons" style="font-size: 24px;">assignment</i><br>
                     Google Form
                 </div>
             </div>
@@ -618,6 +696,11 @@
                 <div class="form-group">
                     <label class="form-label" for="customer-email">Email (Optional):</label>
                     <input type="email" class="form-input" id="customer-email" placeholder="john@example.com">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="customer-id">Customer ID (Optional):</label>
+                    <input type="text" class="form-input" id="customer-id" placeholder="C-1024" maxlength="100">
                 </div>
 
                 <div class="form-group">
@@ -677,8 +760,9 @@
                 </div>
 
                 <div class="form-group" style="font-size: 12px; color: #5f6368;">
-                    <p><strong>Note:</strong> Make sure the form contains fields for feedback text, customer name, and email. 
-                    The add-on will automatically map common field names.</p>
+                    <p><strong>Note:</strong> Paste the form's editor address (it ends in /edit) and make sure you can edit the form.
+                    Questions are mapped by their titles (feedback, comment, name, email, customer ID, category).
+                    Responses that were imported before are skipped, so you can import again later.</p>
                 </div>
 
                 <div class="form-group">
@@ -856,7 +940,7 @@
                 <div class="form-group">
                     <label class="form-label" for="report-start-date">Date Range:</label>
                     <div class="date-range">
-                        <input type="date" class="form-input" id="report-start-date">
+                        <input type="date" class="form-input" id="report-start-date" aria-label="Report start date">
                         <input type="date" class="form-input" id="report-end-date" aria-label="Report end date">
                     </div>
                 </div>
@@ -883,8 +967,11 @@
 
         let feedbackData = [];
         let displayedFeedback = [];
+        let currentFilters = {};
+        const STATUSES = ['New', 'In Progress', 'Resolved', 'Closed'];
         let feedbackMetadata = { categories: [], tags: [], sources: [] };
         let analyzeTabLoaded = false;
+        let messageTimer = null;
 
         const TAB_ORDER = ['dashboard', 'collect', 'analyze', 'report'];
 
@@ -918,34 +1005,43 @@
 
         // Dashboard Functions
         function refreshDashboard() {
-            loadFeedbackData();
+            loadFeedbackData(currentFilters);
             loadMetadata();
         }
 
-        function loadFeedbackData(filters = {}) {
+        function loadFeedbackData(filters) {
             google.script.run
                 .withSuccessHandler(onFeedbackLoaded)
                 .withFailureHandler(onError)
-                .getFeedbackData(filters);
+                .getFeedbackData(filters || {});
         }
 
         function onFeedbackLoaded(result) {
-            if (result.error) {
-                showMessage('Error loading feedback: ' + result.error, 'error');
+            if (!result) {
+                showMessage('Could not load feedback.', 'error');
                 return;
             }
+            if (result.error) {
+                showMessage('Error loading feedback: ' + result.error, 'error');
+            }
 
-            feedbackData = result.data;
-            updateDashboardStats(result.summary);
-            renderFeedbackList(result.data.slice(0, 10)); // Show recent 10
+            feedbackData = result.data || [];
+            updateDashboardStats(result.summary || {}, result.total || 0);
+            renderFeedbackList(feedbackData); // the server sends the newest 25
         }
 
-        function updateDashboardStats(summary) {
+        function updateDashboardStats(summary, total) {
             document.getElementById('total-feedback').textContent = summary.total || 0;
             document.getElementById('positive-feedback').textContent = summary.positive || 0;
             document.getElementById('negative-feedback').textContent = summary.negative || 0;
             document.getElementById('neutral-feedback').textContent = summary.neutral || 0;
             document.getElementById('nosignal-feedback').textContent = summary.noSignal || 0;
+            const parts = [];
+            if (summary.total !== total) parts.push(summary.total + ' of ' + total + ' match the filters');
+            if (summary.open) parts.push(summary.open + ' open');
+            if (summary.unscored) parts.push(summary.unscored + ' not scored yet');
+            if (summary.total) parts.push('average score ' + summary.avgSentiment);
+            document.getElementById('stats-detail').textContent = parts.join(' \u00b7 ');
         }
 
         // Maps a label to its badge class without letting the label text become
@@ -968,31 +1064,59 @@
             displayedFeedback = data;
 
             if (data.length === 0) {
-                container.innerHTML = '<p style="text-align: center; color: #5f6368;">No feedback found.</p>';
+                container.innerHTML = '<p style="text-align: center; color: #5f6368;">No feedback found. Add some on the Collect tab.</p>';
                 return;
             }
 
-            container.innerHTML = data.map((feedback, index) => `
+            container.innerHTML = data.map((feedback, index) => {
+                const options = STATUSES.concat(STATUSES.indexOf(feedback.status) >= 0 || !feedback.status ? [] : [feedback.status])
+                    .map(status => `<option value="${escapeHtml(status)}"${status === feedback.status ? ' selected' : ''}>${escapeHtml(status)}</option>`)
+                    .join('');
+                return `
                 <div class="feedback-item">
                     <div class="feedback-header">
-                        <div class="customer-name">${escapeHtml(feedback['Customer Name'] || 'Anonymous')}</div>
-                        <div class="sentiment-badge ${sentimentClass(feedback['Sentiment Label'])}">
-                            ${escapeHtml(sentimentLabelText(feedback['Sentiment Label']))}
+                        <div class="customer-name">${escapeHtml(feedback.customerName || 'Anonymous')}</div>
+                        <div class="sentiment-badge ${sentimentClass(feedback.label)}">
+                            ${escapeHtml(sentimentLabelText(feedback.label))}
                         </div>
                     </div>
-                    <div class="feedback-text">${escapeHtml(truncateText(feedback['Feedback Text'] || '', 150))}</div>
+                    <div class="feedback-text">${escapeHtml(truncateText(feedback.text || '', 150))}</div>
                     <div class="feedback-meta">
                         <div>
-                            ${feedback.Category ? `<span class="category-tag">${escapeHtml(feedback.Category)}</span>` : ''}
-                            ${escapeHtml(feedback.Source || 'Manual')}
+                            ${feedback.category ? `<span class="category-tag">${escapeHtml(feedback.category)}</span>` : ''}
+                            ${escapeHtml(feedback.source || 'Manual')}
                         </div>
-                        <div>${escapeHtml(new Date(feedback.Timestamp).toLocaleDateString())}</div>
+                        <div>${escapeHtml(feedback.dateLabel)}</div>
+                    </div>
+                    <div class="feedback-actions">
+                        <span>Row ${escapeHtml(feedback.row)} &middot; ${escapeHtml(feedback.priority || 'No priority')}</span>
+                        <select class="status-select" data-row="${escapeHtml(feedback.row)}" aria-label="Status of row ${escapeHtml(feedback.row)}" onchange="changeStatus(this)">${options}</select>
                     </div>
                     <div style="margin-top: 6px;">
                         <button type="button" class="link-btn" onclick="explainListItem(${index})">Explain this score</button>
                     </div>
-                </div>
-            `).join('');
+                </div>`;
+            }).join('');
+        }
+
+        function changeStatus(select) {
+            select.disabled = true;
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    select.disabled = false;
+                    if (result.success) {
+                        showMessage('Row ' + result.row + ' is now ' + result.status + '.', 'success');
+                        loadFeedbackData(currentFilters);
+                    } else {
+                        showMessage(result.error, 'error');
+                        loadFeedbackData(currentFilters);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    select.disabled = false;
+                    onError(error);
+                })
+                .updateFeedbackStatus(Number(select.getAttribute('data-row')), select.value);
         }
 
         function loadMetadata() {
@@ -1004,27 +1128,28 @@
 
         function onMetadataLoaded(metadata) {
             feedbackMetadata = metadata;
-            
-            // Update category filters
-            const categorySelects = ['filter-category', 'feedback-category'];
-            categorySelects.forEach(selectId => {
-                const select = document.getElementById(selectId);
-                if (select && selectId === 'filter-category') {
-                    select.innerHTML = '<option value="">All Categories</option>' +
-                        metadata.categories.map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join('');
-                }
-            });
+            const select = document.getElementById('filter-category');
+            const current = select.value;
+            select.innerHTML = '<option value="">All Categories</option>' +
+                metadata.categories.map(cat => `<option value="${escapeHtml(cat)}"${cat === current ? ' selected' : ''}>${escapeHtml(cat)}</option>`).join('');
         }
 
         function applyFilters() {
-            const filters = {
+            currentFilters = {
                 category: document.getElementById('filter-category').value,
                 sentiment: document.getElementById('filter-sentiment').value,
+                status: document.getElementById('filter-status').value,
                 startDate: document.getElementById('filter-start-date').value,
                 endDate: document.getElementById('filter-end-date').value
             };
+            loadFeedbackData(currentFilters);
+        }
 
-            loadFeedbackData(filters);
+        function clearFilters() {
+            ['filter-category', 'filter-sentiment', 'filter-status', 'filter-start-date', 'filter-end-date']
+                .forEach(id => { document.getElementById(id).value = ''; });
+            currentFilters = {};
+            loadFeedbackData(currentFilters);
         }
 
         // Collection Functions
@@ -1042,6 +1167,7 @@
             const feedbackData = {
                 customerName: document.getElementById('customer-name').value,
                 email: document.getElementById('customer-email').value,
+                customerId: document.getElementById('customer-id').value,
                 feedbackText: document.getElementById('feedback-text').value,
                 category: document.getElementById('feedback-category').value,
                 priority: document.getElementById('feedback-priority').value,
@@ -1073,6 +1199,7 @@
         function clearFeedbackForm() {
             document.getElementById('customer-name').value = '';
             document.getElementById('customer-email').value = '';
+            document.getElementById('customer-id').value = '';
             document.getElementById('feedback-text').value = '';
             document.getElementById('feedback-category').value = '';
             document.getElementById('feedback-priority').value = 'Medium';
@@ -1094,13 +1221,17 @@
         }
 
         function onFormImported(result) {
-            if (result.success) {
-                showMessage(`Successfully imported ${result.imported} feedback entries.`, 'success');
-                document.getElementById('form-url').value = '';
-                refreshDashboard();
-            } else {
+            if (!result.success) {
                 showMessage('Import failed: ' + result.error, 'error');
+                return;
             }
+            let message = result.alreadyImported
+                ? 'There are no new responses in "' + result.formTitle + '" since the last import.'
+                : 'Imported ' + result.imported + ' feedback entries from "' + result.formTitle + '".';
+            if (result.skipped) message += ' ' + result.skipped + ' response(s) had no feedback text and were skipped.';
+            showMessage(message, 'success');
+            document.getElementById('form-url').value = '';
+            refreshDashboard();
         }
 
         // Analysis Functions
@@ -1156,19 +1287,49 @@
 
         function runFullAnalysis() {
             showMessage('Running complete analysis...', 'info');
-
-            // Sentiment first, then keyword categorization. Each step reports
-            // what it actually did.
             google.script.run
-                .withSuccessHandler(sentimentResult => {
-                    onSentimentAnalyzed(sentimentResult);
-                    google.script.run
-                        .withSuccessHandler(onFeedbackCategorized)
-                        .withFailureHandler(onError)
-                        .autoCategorizeFeedback();
+                .withSuccessHandler(function(result) {
+                    if (!result.success) {
+                        showMessage('Analysis failed: ' + result.error, 'error');
+                        return;
+                    }
+                    showMessage('Complete analysis finished.', 'success');
+                    renderAnalysisResults(result);
+                    refreshDashboard();
                 })
                 .withFailureHandler(onError)
-                .analyzeFeedbackSentiment();
+                .runCompleteAnalysis();
+        }
+
+        function renderAnalysisResults(result) {
+            const summary = result.summary;
+            const trend = result.trend;
+            const counts = result.counts || {};
+            const describePeriod = period => period.count
+                ? escapeHtml(period.count) + ' item(s), average score ' + escapeHtml(period.avgSentiment)
+                : 'no feedback';
+            document.getElementById('analysis-content').innerHTML = `
+                <div class="kv">Sentiment scored for ${escapeHtml(result.sentimentAnalyzed)} row(s):
+                    ${escapeHtml(counts.Positive || 0)} positive,
+                    ${escapeHtml(counts.Neutral || 0)} neutral,
+                    ${escapeHtml(counts.Negative || 0)} negative,
+                    ${escapeHtml(counts['No Signal'] || 0)} with no sentiment signal found.
+                    Category added to ${escapeHtml(result.categorized)} row(s).</div>
+                <div class="kv">Average word-list coverage across the rows scored now:
+                    ${escapeHtml(Math.round((result.averageCoverage || 0) * 100))}% of words matched.</div>
+                <div class="kv">All feedback: ${escapeHtml(summary.positive)} positive, ${escapeHtml(summary.negative)} negative,
+                    ${escapeHtml(summary.neutral)} neutral, ${escapeHtml(summary.noSignal)} no signal
+                    (average score ${escapeHtml(summary.avgSentiment)}).</div>
+                <div class="insight-item">
+                    <div class="insight-title">Trend: ${escapeHtml(trend.direction)}</div>
+                    <div class="insight-desc">Last 30 days: ${describePeriod(trend.last30Days)}.<br>Previous 30 days: ${describePeriod(trend.previous30Days)}.</div>
+                </div>
+                <div class="insight-item">
+                    <div class="insight-title">Top categories</div>
+                    <div class="insight-desc">${result.topCategories.length ? result.topCategories.map(item => escapeHtml(item.name) + ': ' + escapeHtml(item.count)).join(', ') : 'None yet'}</div>
+                </div>
+                <div class="kv">${escapeHtml(result.method)}</div>`;
+            document.getElementById('analysis-results').classList.remove('hidden');
         }
 
         // Reporting Functions
@@ -1190,7 +1351,7 @@
 
         function onReportGenerated(result) {
             if (result.success) {
-                showMessage('Report generated successfully!', 'success');
+                showMessage('Report created in the sheet "' + result.sheetName + '".', 'success');
                 renderReportPreview(result.report);
             } else {
                 showMessage('Report generation failed: ' + result.error, 'error');
@@ -1198,17 +1359,31 @@
         }
 
         function renderReportPreview(report) {
-            const container = document.getElementById('report-content');
-            
+            const summary = report.summary;
             let html = `
+                <div style="margin-bottom: 12px;">
+                    <strong>${escapeHtml(report.title)}</strong><br>
+                    <span class="muted">${escapeHtml(report.periodLabel)} &middot; generated ${escapeHtml(report.generatedLabel)}<br>Time zone: ${escapeHtml(report.timeZoneLabel)}</span>
+                </div>
                 <div style="margin-bottom: 16px;">
                     <strong>Summary:</strong><br>
-                    Total: ${escapeHtml(report.summary.total)},
-                    Positive: ${escapeHtml(report.summary.positive)},
-                    Negative: ${escapeHtml(report.summary.negative)},
-                    Neutral: ${escapeHtml(report.summary.neutral)}
+                    Total: ${escapeHtml(summary.total)},
+                    Positive: ${escapeHtml(summary.positive)},
+                    Negative: ${escapeHtml(summary.negative)},
+                    Neutral: ${escapeHtml(summary.neutral)},
+                    No signal: ${escapeHtml(summary.noSignal)},
+                    Average score: ${escapeHtml(summary.avgSentiment)}
                 </div>
             `;
+
+            const table = report.table;
+            if (table && table.rows.length) {
+                html += `<div style="margin-bottom: 16px;"><strong>${escapeHtml(table.title)}</strong>
+                    <div class="table-scroll"><table class="result-table"><thead><tr>${table.headers.map(h => '<th>' + escapeHtml(h) + '</th>').join('')}</tr></thead>
+                    <tbody>${table.rows.map(row => '<tr>' + row.map(cell => '<td>' + escapeHtml(truncateText(cell, 60)) + '</td>').join('') + '</tr>').join('')}</tbody></table></div>
+                    ${table.totalRows > table.rows.length ? '<p class="muted">Showing ' + table.rows.length + ' of ' + escapeHtml(table.totalRows) + ' rows; the sheet has them all.</p>' : ''}
+                    </div>`;
+            }
 
             if (report.insights && report.insights.length > 0) {
                 html += '<div style="margin-bottom: 16px;"><strong>Key Insights:</strong>';
@@ -1223,12 +1398,32 @@
                 html += '</div>';
             }
 
-            container.innerHTML = html;
+            if (report.recommendations && report.recommendations.length > 0) {
+                html += '<div><strong>Recommendations:</strong>';
+                report.recommendations.forEach(rec => {
+                    html += `
+                        <div class="insight-item">
+                            <div class="insight-title">${escapeHtml(rec.title)} (${escapeHtml(rec.priority)})</div>
+                            <div class="insight-desc">${escapeHtml(rec.description)} ${escapeHtml(rec.action)}.</div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+            }
+
+            document.getElementById('report-content').innerHTML = html;
             document.getElementById('report-preview').classList.remove('hidden');
         }
 
         // Analyze tab: method facts, score explanations, themes, NPS, settings
         function loadAnalyzeTab() {
+            // The column list is read every time the tab opens, so a score column added to the
+            // sheet since then shows up.
+            google.script.run
+                .withSuccessHandler(onNpsColumnsLoaded)
+                .withFailureHandler(onError)
+                .getFeedbackColumnOptions();
+
             if (analyzeTabLoaded) return;
             analyzeTabLoaded = true;
 
@@ -1236,11 +1431,6 @@
                 .withSuccessHandler(onMethodInfoLoaded)
                 .withFailureHandler(onError)
                 .getSentimentMethodInfo();
-
-            google.script.run
-                .withSuccessHandler(onNpsColumnsLoaded)
-                .withFailureHandler(onError)
-                .getFeedbackColumnOptions();
 
             google.script.run
                 .withSuccessHandler(onSettingsLoaded)
@@ -1259,7 +1449,10 @@
                 select.innerHTML = '<option value="">No columns available</option>';
                 return;
             }
-            const preferred = result.likely && result.likely.length ? result.likely[0] : '';
+            const previous = select.value;
+            const preferred = previous && result.columns.indexOf(previous) >= 0
+                ? previous
+                : (result.likely && result.likely.length ? result.likely[0] : '');
             select.innerHTML = '<option value="">Choose a column</option>' +
                 result.columns.map(name =>
                     `<option value="${escapeHtml(name)}"${name === preferred ? ' selected' : ''}>${escapeHtml(name)}</option>`
@@ -1284,7 +1477,7 @@
             google.script.run
                 .withSuccessHandler(result => {
                     if (result.success) {
-                        showMessage('Timestamp settings saved.', 'success');
+                        showMessage('Settings saved.', 'success');
                         // Re-read from the server so the panel shows what was
                         // actually stored, not what was typed.
                         google.script.run
@@ -1306,7 +1499,7 @@
         function explainListItem(index) {
             const entry = displayedFeedback[index];
             if (!entry) return;
-            document.getElementById('explain-text').value = entry['Feedback Text'] || '';
+            document.getElementById('explain-text').value = entry.text || '';
             activateTab('analyze');
             explainScore();
         }
@@ -1463,22 +1656,24 @@
         }
 
         // Utility Functions
-        function truncateText(text, maxLength) {
+        function truncateText(value, maxLength) {
+            const text = String(value === null || value === undefined ? '' : value);
             if (text.length <= maxLength) return text;
             return text.substring(0, maxLength) + '...';
         }
 
         function showMessage(message, type) {
             const statusDiv = document.getElementById('status-message');
-            statusDiv.innerHTML = `<div class="${type}">${escapeHtml(message)}</div>`;
-            setTimeout(() => {
+            statusDiv.innerHTML = `<div class="${escapeHtml(type)}">${escapeHtml(message)}</div>`;
+            clearTimeout(messageTimer);
+            messageTimer = setTimeout(() => {
                 statusDiv.innerHTML = '';
-            }, 5000);
+            }, type === 'error' ? 12000 : 6000);
         }
 
         function onError(error) {
             console.error('Error:', error);
-            showMessage('An error occurred: ' + error.toString(), 'error');
+            showMessage('An error occurred: ' + ((error && error.message) || String(error)), 'error');
         }
 
         // Initialize

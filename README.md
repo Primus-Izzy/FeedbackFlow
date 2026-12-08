@@ -1,156 +1,114 @@
 # FeedbackFlow
 
-**Author:** [Isreal Oyarinde](https://github.com/Primus-Izzy)
+**Collect customer feedback in a Google Sheet, analyze its sentiment, categorize it, track its status and turn it into reports.**
 
-A Google Sheets add-on for collecting customer feedback in a sheet, scoring its
-sentiment with a lexicon, clustering it into themes by keyword frequency, and
-calculating NPS from a score column you choose.
+FeedbackFlow is a Google Sheets editor add-on for product teams, support teams and small businesses that want one place for customer feedback without a separate feedback platform.
 
-## 1. What actually exists
+- Repository: https://github.com/Primus-Izzy/FeedbackFlow
+- Website: https://primus-izzy.github.io/FeedbackFlow/
+- Author: [Isreal Oyarinde](https://github.com/Primus-Izzy)
 
-All of the following is implemented in `Code.gs` and driven from `Sidebar.html`
-or the **FeedbackFlow** menu.
+## Features
 
-| Feature | Server function | Where it writes |
-| --- | --- | --- |
-| Feedback sheet + manual entry | `getOrCreateFeedbackSheet`, `addFeedback` | `Feedback Data` |
-| Google Form import | `importFromGoogleForm` | `Feedback Data` |
-| Sentiment scoring | `analyzeFeedbackSentiment`, `performSentimentAnalysis` | `Feedback Data` (Sentiment Score / Sentiment Label) |
-| Per-comment score breakdown | `explainFeedbackSentiment` | sidebar only |
-| Method description | `getSentimentMethodInfo` | sidebar, About dialog, generated sheets |
-| Keyword categorization | `autoCategorizeFeedback` | `Feedback Data` (Category) |
-| Theme clustering | `analyzeFeedbackThemes` | `Feedback Themes` |
-| Net Promoter Score | `computeNpsReport`, `getFeedbackColumnOptions` | `NPS Summary` |
-| Filtering and dashboard counts | `getFeedbackData`, `getFeedbackMetadata` | sidebar only |
-| Report sheet | `generateFeedbackReport` | `Feedback Report <timestamp>` |
-| Timestamp settings | `getFeedbackFlowSettings`, `saveFeedbackFlowSettings` | document properties |
+- **One feedback sheet.** Everything lives in a *Feedback Data* sheet (created on first use) with columns for timestamp, source, customer, email, feedback text, category, tags, sentiment, priority, status, assignee and response. Priority and Status have dropdowns. You can add your own columns, for example a 0-10 score for NPS.
+- **Manual entry** from the sidebar, scored as soon as the feedback is saved.
+- **Import from Google Forms.** Paste a form's address; questions are mapped by title (feedback, comment, message, suggestion, review... become the feedback text; name, email, customer ID and category fill their columns; the respondent's email is used when the form collects it). Each response keeps its original time, and responses imported before are skipped, so you can import again later without duplicates.
+- **Lexicon sentiment scoring.** Each comment is matched against a fixed English word list of 354 terms, each with its own polarity weight, with handling for negation within three words, intensifiers and downtoners ("very", "slightly"), extra weight after "but" or "however", ALL-CAPS, repeated exclamation marks and common emoji. It runs inside Apps Script; no text is sent anywhere. Labels are Positive, Negative, Neutral (an explicit band around zero) and **No Signal** when nothing in the text is in the word list or it is written in another script. It is **not machine learning**, it cannot read sarcasm, irony or jargon, and the list is English only: treat the label as a triage aid.
+- **Explain a score.** Shows the words behind any score with their weights, negation and scaling, from the Analyze tab or the *Explain this score* link on any dashboard item.
+- **Automatic categorization** (Bug Report, Feature Request, Performance, User Experience, Billing, Support, Product, General) by whole-word keyword matching. Categories you set yourself are kept.
+- **Dashboard** in the sidebar: totals by sentiment, open items, average score, filters by category, sentiment, status and date range (in the spreadsheet's time zone), and the 25 newest items with a status dropdown on each.
+- **Theme clustering** by term frequency: words and two-word phrases ranked by the number of rows that contain them (a row counts once), with the sentiment mix and examples of each theme, written to *Feedback Themes*. It finds what people mention often, not what they mean.
+- **Net Promoter Score** from a 0-10 column you choose, written to *NPS Summary*. Rows that are empty, not numeric, not whole numbers or outside 0-10 are counted and reported; a column on another scale (for example 1-5 stars) is refused, never rescaled.
+- **Complete analysis** that fills in missing sentiment and categories, then compares the last 30 days with the 30 days before (improving, stable or declining).
+- **Reports** written to a new sheet: Summary, Detailed Analysis (every item, newest first), Sentiment Trends (by week or month) and Category Breakdown, each with insights and recommendations, for all feedback or a date range.
+- **Time zone and date format** for the timestamps on generated sheets (default: the spreadsheet's own time zone), and the minimum number of rows for a theme, stored per spreadsheet.
 
-## 2. How sentiment is scored — read this before trusting a label
+## Limits
 
-**It is a lexicon score, not machine learning.** Every comment is matched
-against a fixed English word list of roughly 350 terms, each carrying its own
-polarity weight on a -4 to +4 scale. On top of the raw lookup the scorer
-applies:
+- Sentiment quality is bounded by the word list: a domain with its own vocabulary produces more *No Signal* rows. Clear a *Sentiment Label* cell and run Analyze Sentiment to score a row again after editing its text.
+- Theme clustering is keyword frequency, not topic modelling.
+- Large feedback sets are bounded by Apps Script's 6-minute execution limit.
+- The dashboard lists the newest 25 matching items; the sheet and the Detailed Analysis report contain all of them.
 
-* **Negation** within a three-word scope, ended by a comma, full stop, or a
-  contrastive conjunction. "not good" does not read as positive; "no problems"
-  does not read as negative.
-* **Intensifiers and downtoners** — "very", "extremely", "slightly", "barely"
-  and similar scale the weight of the term that follows.
-* **Contrastive conjunctions** — terms after "but" or "however" are weighted
-  more heavily than terms before, which is how people actually write reviews.
-* **ALL-CAPS words, repeated exclamation marks and common emoji** as intensity.
+## Install
 
-The weighted sum is normalised by comment length, so a long review is not
-automatically more extreme than a short one, then squashed into a bounded
-compound score between -1 and +1. Labels use an explicit neutral band:
+**Google Workspace Marketplace:** coming soon.
 
-| Compound score | Label |
-| --- | --- |
-| >= +0.15 | Positive |
-| -0.15 to +0.15 | Neutral |
-| <= -0.15 | Negative |
-| nothing matched, or non-Latin script | No Signal |
+### Try it from source
 
-### What it cannot do
+**a) Without tools**
 
-* It does not understand **sarcasm, irony, or industry jargon**, and it has no
-  idea what situation a customer is writing about.
-* The word list is **English only**. Feedback in another language is reported as
-  "no sentiment signal found" rather than being scored and passed off as a
-  neutral assessment. Text written mostly in a non-Latin script is detected and
-  reported the same way.
-* It runs inside the spreadsheet's own script. No feedback text is sent to any
-  external service or model, and there is no API key to configure.
+1. Create a Google Sheet.
+2. Choose **Extensions > Apps Script**.
+3. In the Apps Script editor open **Project Settings** (gear icon) and tick **Show "appsscript.json" manifest file in editor**.
+4. For each file in [`src/`](src/), create a file with the same name and paste its contents: `Code.gs` (script file), `Sidebar.html` (HTML file; enter the name without `.html`), and replace the contents of `appsscript.json`.
+5. Save the project, close the tab and reload the spreadsheet. The menu appears under **Extensions** (in a copied project it is listed under the project's name).
 
-Treat the label as a triage aid for sorting a queue, not a verdict.
+**b) With [clasp](https://github.com/google/clasp)**
 
-### Confidence is a counted figure
+```bash
+npm install
+npm run deploy -- login    # sign in to Google once
+npm run deploy -- setup    # create the Apps Script project
+npm run deploy -- push     # upload src/
+```
 
-Each score comes with a coverage figure: the share of a comment's words that the
-word list actually matched, counted per comment. Confidence is derived from it:
+Then, in the Apps Script editor (`npm run deploy -- open`), choose **Deploy > Test deployments**, select **Editor Add-on**, pick a test spreadsheet and click **Install**. Turn on the Apps Script API first at https://script.google.com/home/usersettings.
 
-* `high` — at least 4 matched terms and at least 12% coverage
-* `moderate` — at least 2 matched terms
-* `low` — a single matched term
-* `none` — nothing matched, so the label is "No Signal"
+## Usage
 
-"Explain a score" in the Analyze tab, and the Explain link on every item in the
-Dashboard list, show the individual terms behind any score with their weights
-and any negation or scaling that was applied.
+1. Choose **Extensions > FeedbackFlow > Open Feedback Manager**.
+2. **Collect** tab:
+   - *Manual Entry*: enter the feedback text (required) and optionally the customer's name, email, customer ID, category, priority and tags, then click **Add Feedback**.
+   - *Google Form*: paste the form editor address (ending in `/edit`; you need edit access to the form) and click **Import Responses**. The same import is available from **Extensions > FeedbackFlow > Import from Google Form**.
+3. **Dashboard** tab: see the totals, filter the list, and change an item's status (New, In Progress, Resolved, Closed) with the dropdown on each card.
+4. **Analyze** tab:
+   - **Analyze Sentiment** and **Auto Categorize** fill in items that have no sentiment or category yet; **Run Complete Analysis** does both and shows the 30-day trend. **Extensions > FeedbackFlow > Analyze Sentiment** does the same from the menu. To score an item again, clear its *Sentiment Label* cell.
+   - **Explain this score** shows how a comment was scored.
+   - **Cluster themes** (or **Extensions > FeedbackFlow > Cluster Themes**) writes the *Feedback Themes* sheet. If it already holds data you are asked before it is replaced.
+   - **Calculate NPS** (or **Extensions > FeedbackFlow > Calculate NPS**): first add a column with 0-10 scores to the *Feedback Data* sheet (type its name in the first row, for example `NPS Score`, to the right of *Response Date*), then pick it. The result is written to *NPS Summary*.
+   - **Timestamps on generated sheets**: set a time zone name (such as `Europe/Paris`; leave the spreadsheet's own zone to follow the spreadsheet's setting), the date format and the minimum rows for a theme. The panel shows an example stamp so you can check the result.
+5. **Report** tab: choose a report type and, optionally, a date range, then click **Generate Report**. The report opens in a new sheet named *Feedback Report <date time>*; a preview appears in the sidebar. **Extensions > FeedbackFlow > Generate Report** creates a summary report.
 
-## 3. Theme clustering
+You can also edit the *Feedback Data* sheet directly; FeedbackFlow reads columns by their header names.
 
-`analyzeFeedbackThemes` reads the real Feedback Text column, tokenises it, drops
-a stopword list, and counts unigrams and bigrams by **document frequency** — the
-number of feedback rows that contain the term, counted once per row. Terms that
-appear in almost every row are ranked lower, because they describe the whole data
-set rather than a theme inside it.
+## Permissions
 
-* A **minimum support** threshold (default 2 rows, adjustable in the sidebar and
-  stored per document) stops one-off words becoming "themes". The threshold in
-  effect is shown in the sidebar and written into the sheet header.
-* Each theme reports the term, the true number of matching rows, the share of
-  rows, the sentiment mix of exactly those rows as computed by the scorer above,
-  and up to three verbatim excerpts from the actual rows.
-* The whole table is written to `Feedback Themes` in one batched `setValues`
-  call. Overwriting a populated sheet asks for confirmation first and names the
-  row count at risk.
+| Scope | Why FeedbackFlow needs it |
+|---|---|
+| `https://www.googleapis.com/auth/spreadsheets.currentonly` | Create and update the *Feedback Data*, *Feedback Themes*, *NPS Summary* and report sheets in the spreadsheet where you use FeedbackFlow, and nowhere else. |
+| `https://www.googleapis.com/auth/forms` | Read the responses of a Google Form you choose to import. FeedbackFlow never changes the form. |
+| `https://www.googleapis.com/auth/script.container.ui` | Show the FeedbackFlow menu, sidebar and messages. |
 
-## 4. Net Promoter Score
+## Privacy
 
-`computeNpsReport` takes a column name you pick from the sheet's own headers.
+FeedbackFlow runs entirely in your Google account. Feedback is stored in the spreadsheet you use it in; the only other things it stores, in the spreadsheet's document properties, are the time of the newest imported response for each imported form (so the next import skips responses it already has) and your time zone, date format and minimum theme support settings. Sentiment scoring, categorization, theme clustering and NPS run inside Apps Script; no feedback is sent to any external service or model. FeedbackFlow has no server and uses no analytics. Feedback often contains personal data: the sheets inherit whatever sharing the spreadsheet has.
 
-* Rows are validated as whole numbers from 0 to 10. Anything empty, non-numeric,
-  fractional, above 10 or below 0 is counted as unusable and the reason is
-  reported alongside the result.
-* Promoters are 9-10, passives 7-8, detractors 0-6.
-* NPS is reported as `%promoters - %detractors`, rounded to a whole number, with
-  the response count next to it.
-* **If the column is not on a 0-10 scale** — for example a 1-5 star rating — the
-  add-on says so and refuses. It never rescales silently, because stretching a
-  1-5 answer into 0-10 changes what the respondent said.
+The sidebar loads the Roboto font and Material Icons from Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`). These are static files requested by your browser; no spreadsheet data is sent with them.
 
-## 5. Internationalisation
+## Development
 
-Nothing about locale or timezone is hardcoded. Timestamps written to generated
-sheets use `Utilities.formatDate` with an explicit zone, resolved in this order:
-the zone saved in FeedbackFlow settings, then the spreadsheet's own zone, then
-the script's. The zone actually in effect and where it came from are displayed in
-the sidebar. Date format can be set to `yyyy-MM-dd HH:mm`, `dd/MM/yyyy HH:mm` or
-`MM/dd/yyyy HH:mm`, stored per document. Dates shown in the sidebar use the
-viewer's own locale via `toLocaleDateString()`.
+```bash
+npm install
+npm test          # static checks, runtime smoke tests and unit tests (node:test)
+npm run test:ui   # renders the sidebar in headless Chromium (npx playwright install chromium)
+npm run check     # readable static-check report
+```
 
-The sentiment lexicon itself is English only — see section 2.
+Layout:
 
-## 6. Sheets and stored settings
+- `src/` the add-on: `Code.gs` (server), `Sidebar.html` and `appsscript.json`.
+- `test/` unit tests (`feedbackflow.test.mjs`), smoke tests and static checks.
+- `test-ui/` the browser tests (`ui.test.mjs` clicks everything; `feedbackflow-flows.test.mjs` walks the main flows with data at 300 px).
+- `tools/` the Apps Script mock runtime, static checker, browser harness and deploy script.
+- `specs/` the original design documents.
 
-* `Feedback Data` — the feedback rows, 15 columns, created on first use.
-* `Feedback Themes` — regenerated theme table.
-* `NPS Summary` — regenerated NPS summary.
-* `Feedback Report <timestamp>` — a new sheet per report run.
-* Document properties: `feedbackflow.timezone`, `feedbackflow.dateFormat`,
-  `feedbackflow.minSupport`.
+See [TESTING.md](TESTING.md) for the test report and [CHANGELOG.md](CHANGELOG.md) for changes.
 
-## 7. Technical notes
+## Contributing
 
-* **Backend:** Google Apps Script (V8). No external HTTP calls, no third-party
-  sentiment API, no Cloud project required.
-* **Frontend:** a single HTML Service sidebar. All server-derived values reaching
-  `innerHTML` go through the file's `escapeHtml` helper.
-* **Scopes:** `spreadsheets.currentonly`, `script.container.ui`, `forms` — the
-  Forms scope is used only by the Google Form import.
-* **Spreadsheet I/O** is batched: sentiment, categorization, themes and NPS each
-  write their block in a single `setValues` call.
-* Sheet rebuilds are guarded by `confirmDestructiveSetup_`, which names the
-  sheets and the row counts and does nothing without a UI to ask in.
+Issues and pull requests are welcome on [GitHub](https://github.com/Primus-Izzy/FeedbackFlow). Please run `npm test` and `npm run test:ui` before opening a pull request.
 
-## 8. Known limits
+## License
 
-* Sentiment quality is bounded by the word list. A domain with its own vocabulary
-  will produce more "No Signal" rows until the lexicon is extended.
-* Theme clustering is keyword frequency, not topic modelling: it finds what
-  people mention often, not what they mean.
-* Long feedback sets are limited by Apps Script's 6-minute execution ceiling.
-* Feedback often contains personal data; the sheet inherits whatever sharing the
-  spreadsheet has.
+[MIT](LICENSE)

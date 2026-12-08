@@ -1,0 +1,135 @@
+{
+  "name": "FeedbackFlow",
+  "tagline": "Collect, score, theme and report on customer feedback in Google Sheets",
+  "shortDescription": "Keep customer feedback in one sheet: add it or import it from Google Forms, then score sentiment, find themes, calculate NPS, track status and report.",
+  "description": "FeedbackFlow turns a Google Sheet into a customer feedback hub. Add feedback by hand or import it from a Google Form, and everything lands in one Feedback Data sheet with columns for customer, text, category, sentiment, priority, status and response.\n\nEvery item is scored with a fixed English word list (a lexicon) that carries a weight for each word and handles negation, intensifiers, \"but\" clauses, capital letters, exclamation marks and emoji. It runs inside your spreadsheet and sends nothing anywhere. It is not machine learning and cannot read sarcasm: text it cannot read, including feedback in other languages, is labelled \"No Signal\" instead of being passed off as neutral, and \"Explain a score\" shows the words behind any result.\n\nThe sidebar dashboard shows totals by sentiment, open items and the newest feedback, with filters by category, sentiment, status and date and a status dropdown on each item. Form imports skip responses that were already imported, so you can import again whenever new responses arrive.\n\nTheme clustering counts the words and two-word phrases that appear in the most feedback rows. NPS is calculated from a 0-10 score column you choose and refuses columns on another scale. Reports (summary, detailed, sentiment trends, category breakdown) and the theme and NPS tables are written to new sheets, with timestamps in the time zone and format you choose. All data stays in your spreadsheet.",
+  "category": "Marketing & analytics",
+  "features": [
+    "Feedback Data sheet with customer, category, tags, sentiment, priority, status and response columns",
+    "Manual entry with instant sentiment scoring",
+    "Import from Google Forms with automatic field mapping and no duplicate imports",
+    "Lexicon sentiment scoring (negation, intensifiers, contrast, emoji) with an Explain a score view; text it cannot read is labelled No Signal",
+    "Automatic categorization by whole-word keywords",
+    "Dashboard with filters by category, sentiment, status and date, and a status dropdown on each item",
+    "Theme clustering by keyword frequency with the sentiment mix of each theme",
+    "Net Promoter Score from a 0-10 column you choose",
+    "Complete analysis with a 30-day sentiment trend",
+    "Summary, detailed, sentiment-trend and category reports in new sheets, stamped in your chosen time zone"
+  ],
+  "howToUse": [
+    "Open the spreadsheet and choose Extensions > FeedbackFlow > Open Feedback Manager.",
+    "On the Collect tab, add feedback by hand or paste a Google Form editor address and click Import Responses.",
+    "On the Dashboard tab, filter the feedback and set each item's status.",
+    "On the Analyze tab, run Analyze Sentiment, Auto Categorize or Run Complete Analysis, check any score with Explain this score, cluster themes, and calculate NPS from a 0-10 column you add to the Feedback Data sheet.",
+    "On the Report tab, pick a report type and optional dates and click Generate Report; the report opens in a new sheet."
+  ],
+  "scopes": [
+    {
+      "scope": "https://www.googleapis.com/auth/forms",
+      "why": "Read the responses of a Google Form the user chooses to import. FeedbackFlow does not change the form."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.container.ui",
+      "why": "Show the FeedbackFlow menu, sidebar and messages in Google Sheets."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/spreadsheets.currentonly",
+      "why": "Create and update the Feedback Data sheet and report sheets in the spreadsheet where FeedbackFlow is used, and nowhere else."
+    }
+  ],
+  "dataUse": [
+    "FeedbackFlow reads and writes the Feedback Data sheet and creates the Feedback Themes, NPS Summary and report sheets in the spreadsheet where it is used.",
+    "When the user imports a Google Form, FeedbackFlow reads that form's responses (question titles and answers, respondent email if the form collects it). It does not change the form.",
+    "For each imported form, the time of the newest imported response is stored in the spreadsheet's document properties so later imports skip it. The chosen time zone, date format and minimum theme support are stored there too.",
+    "Sentiment scoring, categorization, theme clustering and NPS run inside Apps Script; no feedback is sent to any external service or model.",
+    "FeedbackFlow has no server, sends no data outside Google and uses no analytics or tracking.",
+    "The sidebar loads the Roboto font and Material Icons from Google Fonts; no spreadsheet data is included in these requests."
+  ],
+  "externalServices": [
+    {
+      "host": "fonts.googleapis.com",
+      "why": "Roboto font and Material Icons stylesheets loaded by the sidebar (static files, no user data sent)."
+    },
+    {
+      "host": "fonts.gstatic.com",
+      "why": "Font files referenced by those stylesheets (static files, no user data sent)."
+    }
+  ],
+  "keywords": [
+    "customer feedback",
+    "feedback management",
+    "sentiment analysis",
+    "net promoter score",
+    "nps",
+    "theme analysis",
+    "google forms import",
+    "feedback categorization",
+    "voice of the customer",
+    "customer satisfaction",
+    "feedback report",
+    "support tickets"
+  ],
+  "screenshot": {
+    "open": "showSidebar",
+    "setup": [
+      {
+        "fn": "addFeedback",
+        "args": [
+          {
+            "feedbackText": "Example: The new dashboard is great and the setup was easy.",
+            "customerName": "Example customer A",
+            "source": "Example",
+            "category": "Product",
+            "priority": "Low"
+          }
+        ]
+      },
+      {
+        "fn": "addFeedback",
+        "args": [
+          {
+            "feedbackText": "Example: Checkout is slow and it crashed twice on my phone.",
+            "customerName": "Example customer B",
+            "source": "Example",
+            "priority": "High"
+          }
+        ]
+      },
+      {
+        "fn": "addFeedback",
+        "args": [
+          {
+            "feedbackText": "Example: I was charged twice and support has not answered, not happy.",
+            "customerName": "Example customer C",
+            "source": "Example",
+            "priority": "Critical"
+          }
+        ]
+      },
+      {
+        "fn": "addFeedback",
+        "args": [
+          {
+            "feedbackText": "Example: Please add an export to Excel option.",
+            "customerName": "Example customer D",
+            "source": "Example"
+          }
+        ]
+      },
+      {
+        "fn": "addFeedback",
+        "args": [
+          {
+            "feedbackText": "Example: Love the mobile app, support was very helpful.",
+            "customerName": "Example customer E",
+            "source": "Example"
+          }
+        ]
+      },
+      {
+        "fn": "runCompleteAnalysis",
+        "args": []
+      }
+    ]
+  }
+}

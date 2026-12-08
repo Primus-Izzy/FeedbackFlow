@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FeedbackFlow: Collect, score, theme and report on customer feedback in Google Sheets</title>
+<meta name="description" content="Keep customer feedback in one sheet: add it or import it from Google Forms, then score sentiment, find themes, calculate NPS, track status and report.">
+<link rel="icon" href="assets/icon-128.png">
+<style>:root{--accent:hsl(73 65% 34%);--bg:#ffffff;--fg:#1d2330;--muted:#5b6475;--card:#f5f7fa;--line:#e3e7ee;--code:#eef1f6}
+@media (prefers-color-scheme:dark){:root{--bg:#11141a;--fg:#e8ebf1;--muted:#a3abba;--card:#1a1f28;--line:#2a313d;--code:#232a35}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif}
+a{color:var(--accent)}@media (prefers-color-scheme:dark){a{color:color-mix(in srgb,var(--accent) 55%,#fff)}}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+header.top{border-bottom:1px solid var(--line)}header.top .wrap{display:flex;align-items:center;gap:12px;height:60px}
+header.top a.home{display:flex;align-items:center;gap:10px;color:var(--fg);text-decoration:none;font-weight:600}
+header.top nav{margin-left:auto;display:flex;gap:18px;font-size:15px}header.top nav a{color:var(--muted);text-decoration:none}
+.hero{display:grid;grid-template-columns:1fr;gap:28px;padding:48px 0 24px}
+@media(min-width:820px){.hero{grid-template-columns:1.05fr .95fr;align-items:center}}
+.hero h1{font-size:clamp(30px,5vw,44px);line-height:1.15;margin:12px 0}.hero p.lead{font-size:19px;color:var(--muted);margin:0 0 22px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--fg);background:var(--card)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn[aria-disabled=true]{opacity:.7;cursor:default}
+.shot{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}.shot img{display:block;width:100%;height:auto}
+section{padding:28px 0;border-top:1px solid var(--line)}section h2{font-size:24px;margin:0 0 14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+ol.steps{padding-left:22px}ol.steps li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
+code{background:var(--code);padding:2px 6px;border-radius:6px;font-size:.85em;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px;padding:26px 0 40px}
+.legal h1{font-size:34px;margin:36px 0 6px}.legal h2{font-size:21px;margin-top:30px}.legal p.meta{color:var(--muted)}
+.cat{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));padding:8px 0 40px}
+.cat a.item{display:flex;gap:14px;align-items:flex-start;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg);text-decoration:none}
+.cat a.item:hover{border-color:var(--accent)}.cat .item p{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.45}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--code);color:var(--muted)}</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="home" href="./"><img src="assets/icon-128.png" width="32" height="32" alt="">FeedbackFlow</a>
+<nav><a href="./#features">Features</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/Primus-Izzy/FeedbackFlow">GitHub</a></nav>
+</div></header>
+<main class="wrap">
+<div class="hero">
+  <div>
+    <img src="assets/icon-128.png" width="72" height="72" alt="">
+    <h1>FeedbackFlow</h1>
+    <p class="lead">Collect, score, theme and report on customer feedback in Google Sheets</p>
+    <div class="btns"><span class="btn primary" aria-disabled="true">Google Workspace Marketplace: coming soon</span><a class="btn" href="https://github.com/Primus-Izzy/FeedbackFlow">View source on GitHub</a></div>
+  </div>
+  <div class="shot"><img src="assets/screenshot-1.png" width="1280" height="800" alt="FeedbackFlow sidebar in a spreadsheet"></div>
+</div>
+<section><p>FeedbackFlow turns a Google Sheet into a customer feedback hub. Add feedback by hand or import it from a Google Form, and everything lands in one Feedback Data sheet with columns for customer, text, category, sentiment, priority, status and response.</p><p>Every item is scored with a fixed English word list (a lexicon) that carries a weight for each word and handles negation, intensifiers, &quot;but&quot; clauses, capital letters, exclamation marks and emoji. It runs inside your spreadsheet and sends nothing anywhere. It is not machine learning and cannot read sarcasm: text it cannot read, including feedback in other languages, is labelled &quot;No Signal&quot; instead of being passed off as neutral, and &quot;Explain a score&quot; shows the words behind any result.</p><p>The sidebar dashboard shows totals by sentiment, open items and the newest feedback, with filters by category, sentiment, status and date and a status dropdown on each item. Form imports skip responses that were already imported, so you can import again whenever new responses arrive.</p><p>Theme clustering counts the words and two-word phrases that appear in the most feedback rows. NPS is calculated from a 0-10 score column you choose and refuses columns on another scale. Reports (summary, detailed, sentiment trends, category breakdown) and the theme and NPS tables are written to new sheets, with timestamps in the time zone and format you choose. All data stays in your spreadsheet.</p></section>
+<section id="features"><h2>Features</h2><div class="grid"><div class="card">Feedback Data sheet with customer, category, tags, sentiment, priority, status and response columns</div><div class="card">Manual entry with instant sentiment scoring</div><div class="card">Import from Google Forms with automatic field mapping and no duplicate imports</div><div class="card">Lexicon sentiment scoring (negation, intensifiers, contrast, emoji) with an Explain a score view; text it cannot read is labelled No Signal</div><div class="card">Automatic categorization by whole-word keywords</div><div class="card">Dashboard with filters by category, sentiment, status and date, and a status dropdown on each item</div><div class="card">Theme clustering by keyword frequency with the sentiment mix of each theme</div><div class="card">Net Promoter Score from a 0-10 column you choose</div><div class="card">Complete analysis with a 30-day sentiment trend</div><div class="card">Summary, detailed, sentiment-trend and category reports in new sheets, stamped in your chosen time zone</div></div></section>
+<section id="how"><h2>How to use</h2><ol class="steps"><li>Open the spreadsheet and choose Extensions &gt; FeedbackFlow &gt; Open Feedback Manager.</li><li>On the Collect tab, add feedback by hand or paste a Google Form editor address and click Import Responses.</li><li>On the Dashboard tab, filter the feedback and set each item&#39;s status.</li><li>On the Analyze tab, run Analyze Sentiment, Auto Categorize or Run Complete Analysis, check any score with Explain this score, cluster themes, and calculate NPS from a 0-10 column you add to the Feedback Data sheet.</li><li>On the Report tab, pick a report type and optional dates and click Generate Report; the report opens in a new sheet.</li></ol></section>
+<section id="install"><h2>Install</h2>
+<p>FeedbackFlow is being reviewed for the Google Workspace Marketplace. Until then you can install it from source: the <a href="https://github.com/Primus-Izzy/FeedbackFlow#install">README</a> explains how, with or without developer tools.</p></section>
+<section id="permissions"><h2>Permissions</h2>
+<table><thead><tr><th>Google shows</th><th>Why FeedbackFlow needs it</th></tr></thead><tbody>
+<tr><td>See, edit, create, and delete your Google Forms forms<br><code>https:/<wbr>/<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>forms</code></td><td>Read the responses of a Google Form the user chooses to import. FeedbackFlow does not change the form.</td></tr>
+<tr><td>Display and run third-party web content in prompts and sidebars inside Google applications<br><code>https:/<wbr>/<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>script.<wbr>container.<wbr>ui</code></td><td>Show the FeedbackFlow menu, sidebar and messages in Google Sheets.</td></tr>
+<tr><td>View and manage the spreadsheet you use the add-on in<br><code>https:/<wbr>/<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>spreadsheets.<wbr>currentonly</code></td><td>Create and update the Feedback Data sheet and report sheets in the spreadsheet where FeedbackFlow is used, and nowhere else.</td></tr>
+</tbody></table>
+<p>Read the <a href="privacy.html">privacy policy</a> for what happens to your data.</p></section>
+<section id="support"><h2>Support</h2><p>Questions, bugs and feature requests: <a href="https://github.com/Primus-Izzy/FeedbackFlow/issues">open an issue on GitHub</a>. Contributions are welcome.</p></section>
+</main>
+<footer><div class="wrap">
+FeedbackFlow is open source under the MIT License. Not affiliated with or endorsed by Google. Google Sheets and Google Workspace are trademarks of Google LLC.
+<br><a href="https://primus-izzy.github.io/">All add-ons</a> · <a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a> · <a href="https://github.com/Primus-Izzy/FeedbackFlow/issues">Support</a>
+</div></footer>
+</body>
+</html>
