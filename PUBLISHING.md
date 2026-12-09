@@ -12,7 +12,7 @@ Check the classification Google shows for each scope on the consent screen's Dat
 
 ## 1. Prepare your computer (once)
 
-1. Install [Node.js](https://nodejs.org) 20 or later and [Git](https://git-scm.com).
+1. Install [Node.js](https://nodejs.org) 22 or later and [Git](https://git-scm.com).
 2. Turn on the Apps Script API for your Google account: <https://script.google.com/home/usersettings>.
 3. In this folder: `npm install`, then `npm run deploy -- login` (opens a browser to sign in).
 
@@ -31,8 +31,10 @@ written for FeedbackFlow and served by GitHub Pages:
 They are published from the `Primus-Izzy.github.io` repository (Settings > Pages > Deploy from
 branch `main`, folder `/`). For the OAuth consent screen, Google must see that you own the domain:
 in [Google Search Console](https://search.google.com/search-console) add the URL-prefix property
-`https://primus-izzy.github.io/`, choose *HTML file* verification, commit the downloaded file to the root of the
-`Primus-Izzy.github.io` repository, and press Verify. One verification covers all add-ons.
+`https://primus-izzy.github.io/`, choose *HTML file* verification, and put the downloaded file in `publish/site-extra/` of
+the GSheet-Addons repository (the website is rebuilt from that repository each time it is published,
+so a file committed straight to `Primus-Izzy.github.io` would be removed). Once the website has been
+published again with the file, press Verify. One verification covers all add-ons.
 
 ## 3. Create the Apps Script project
 
@@ -97,7 +99,7 @@ In the Cloud console open **Google Auth Platform** (formerly *OAuth consent scre
 | Field | Value |
 |---|---|
 | App name | FeedbackFlow |
-| Short description (200 characters max) | Keep customer feedback in one sheet: add it or import it from Google Forms, get sentiment and categories automatically, track status and create reports. |
+| Short description (200 characters max) | Keep customer feedback in one sheet: add it or import it from Google Forms, then score sentiment, find themes, calculate NPS, track status and report. |
 | Detailed description | the `description` text in `marketplace.json` (copy below) |
 | Category | Marketing & analytics |
 | Application icon 128x128 | `docs/assets/icon-128.png` |
@@ -111,29 +113,31 @@ In the Cloud console open **Google Auth Platform** (formerly *OAuth consent scre
 Detailed description to paste:
 
 ```text
-FeedbackFlow turns a Google Sheet into a simple customer feedback hub. Add feedback by hand or import it from a Google Form, and everything lands in one Feedback Data sheet with columns for customer, text, category, sentiment, priority, status and response.
+FeedbackFlow turns a Google Sheet into a customer feedback hub. Add feedback by hand or import it from a Google Form, and everything lands in one Feedback Data sheet with columns for customer, text, category, sentiment, priority, status and response.
 
-Every item gets a sentiment label and score as soon as it is saved. The analysis is keyword based, understands simple negation and runs inside your spreadsheet. Automatic categorization sorts feedback into bug reports, feature requests, performance, user experience, billing, support and product.
+Every item is scored with a fixed English word list (a lexicon) that carries a weight for each word and handles negation, intensifiers, "but" clauses, capital letters, exclamation marks and emoji. It runs inside your spreadsheet and sends nothing anywhere. It is not machine learning and cannot read sarcasm: text it cannot read, including feedback in other languages, is labelled "No Signal" instead of being passed off as neutral, and "Explain a score" shows the words behind any result.
 
-The sidebar dashboard shows totals by sentiment, open items and the newest feedback, with filters by category, sentiment, status and date, and a status dropdown on each item. Form imports skip responses that were already imported, so you can import again whenever new responses arrive.
+The sidebar dashboard shows totals by sentiment, open items and the newest feedback, with filters by category, sentiment, status and date and a status dropdown on each item. Form imports skip responses that were already imported, so you can import again whenever new responses arrive.
 
-Reports are written to a new sheet: a summary, a detailed list, sentiment trends by week or month and a category breakdown, each with insights and recommendations. All data stays in your spreadsheet.
+Theme clustering counts the words and two-word phrases that appear in the most feedback rows. NPS is calculated from a 0-10 score column you choose and refuses columns on another scale. Reports (summary, detailed, sentiment trends, category breakdown) and the theme and NPS tables are written to new sheets, with timestamps in the time zone and format you choose. All data stays in your spreadsheet.
 
 Features:
 - Feedback Data sheet with customer, category, tags, sentiment, priority, status and response columns
-- Manual entry with instant sentiment analysis
+- Manual entry with instant sentiment scoring
 - Import from Google Forms with automatic field mapping and no duplicate imports
-- Keyword-based sentiment analysis with negation handling
+- Lexicon sentiment scoring (negation, intensifiers, contrast, emoji) with an Explain a score view; text it cannot read is labelled No Signal
 - Automatic categorization by whole-word keywords
-- Dashboard with filters by category, sentiment, status and date, and status updates
+- Dashboard with filters by category, sentiment, status and date, and a status dropdown on each item
+- Theme clustering by keyword frequency with the sentiment mix of each theme
+- Net Promoter Score from a 0-10 column you choose
 - Complete analysis with a 30-day sentiment trend
-- Summary, detailed, sentiment-trend and category reports in new sheets
+- Summary, detailed, sentiment-trend and category reports in new sheets, stamped in your chosen time zone
 
 How to use:
 1. Open the spreadsheet and choose Extensions > FeedbackFlow > Open Feedback Manager.
 2. On the Collect tab, add feedback by hand or paste a Google Form editor address and click Import Responses.
 3. On the Dashboard tab, filter the feedback and set each item's status.
-4. On the Analyze tab, run Analyze Sentiment, Auto Categorize or Run Complete Analysis.
+4. On the Analyze tab, run Analyze Sentiment, Auto Categorize or Run Complete Analysis, check any score with Explain this score, cluster themes, and calculate NPS from a 0-10 column you add to the Feedback Data sheet.
 5. On the Report tab, pick a report type and optional dates and click Generate Report; the report opens in a new sheet.
 
 FeedbackFlow is free and open source: https://github.com/Primus-Izzy/FeedbackFlow
